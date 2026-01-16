@@ -138,8 +138,7 @@ export async function registerRoutes(
   app.post(api.listings.create.path, isAuthenticated, async (req, res) => {
     try {
       const input = api.listings.create.input.parse(req.body);
-      const user = req.user as any;
-      const userId = user.claims.sub;
+      const userId = req.session.userId!;
 
       const listing = await storage.createListing({
         ...input,
@@ -156,16 +155,14 @@ export async function registerRoutes(
 
   // BOOKINGS
   app.get(api.bookings.list.path, isAuthenticated, async (req, res) => {
-    const user = req.user as any;
-    const bookings = await storage.getBookings(user.claims.sub);
+    const bookings = await storage.getBookings(req.session.userId!);
     res.json(bookings);
   });
 
   app.post(api.bookings.create.path, isAuthenticated, async (req, res) => {
     try {
       const input = api.bookings.create.input.parse(req.body);
-      const user = req.user as any;
-      const renterId = user.claims.sub;
+      const renterId = req.session.userId!;
 
       // Get listing to find ownerId
       const listing = await storage.getListing(input.listingId);
@@ -200,15 +197,13 @@ export async function registerRoutes(
 
   // Get bookings where user is the owner (for approval)
   app.get("/api/bookings/owner", isAuthenticated, async (req, res) => {
-    const user = req.user as any;
-    const ownerBookings = await storage.getOwnerBookings(user.claims.sub);
+    const ownerBookings = await storage.getOwnerBookings(req.session.userId!);
     res.json(ownerBookings);
   });
 
   // Approve or reject a booking (owner only)
   app.put("/api/bookings/:id/status", isAuthenticated, async (req, res) => {
     try {
-      const user = req.user as any;
       const bookingId = Number(req.params.id);
       const { status } = req.body;
       
@@ -221,7 +216,7 @@ export async function registerRoutes(
       if (!booking) return res.status(404).json({ message: "Booking not found" });
       
       // Only owner can approve/reject
-      if (booking.ownerId !== user.claims.sub) {
+      if (booking.ownerId !== req.session.userId) {
         return res.status(403).json({ message: "Only the parking owner can update booking status" });
       }
       
@@ -251,13 +246,13 @@ export async function registerRoutes(
 
   // PROFILES
   app.get(api.profiles.me.path, isAuthenticated, async (req, res) => {
-    const user = req.user as any;
-    let profile = await storage.getProfile(user.claims.sub);
+    const userId = req.session.userId!;
+    let profile = await storage.getProfile(userId);
     
     if (!profile) {
       // Create default profile if not exists
       profile = await storage.createProfile({
-        userId: user.claims.sub,
+        userId,
         phoneNumber: "",
         subscriptionTier: "free"
       });
@@ -266,9 +261,8 @@ export async function registerRoutes(
   });
 
   app.put(api.profiles.update.path, isAuthenticated, async (req, res) => {
-    const user = req.user as any;
     const input = api.profiles.update.input.parse(req.body);
-    const profile = await storage.updateProfile(user.claims.sub, input);
+    const profile = await storage.updateProfile(req.session.userId!, input);
     res.json(profile);
   });
 
@@ -322,26 +316,30 @@ export async function registerRoutes(
   app.post("/api/stripe/checkout", isAuthenticated, async (req, res) => {
     try {
       const { priceId, emirate } = req.body;
-      const user = req.user as any;
+      const userId = req.session.userId!;
       const stripe = await getUncachableStripeClient();
 
+      // Get user email
+      const user = await db.query.users.findFirst({ where: eq(users.id, userId) });
+      if (!user) return res.status(401).json({ message: "User not found" });
+
       // Get or create customer
-      let profile = await storage.getProfile(user.claims.sub);
+      let profile = await storage.getProfile(userId);
       let customerId: string;
 
       if (profile?.stripeCustomerId) {
         customerId = profile.stripeCustomerId;
       } else {
         const customer = await stripe.customers.create({
-          email: user.claims.email,
-          metadata: { userId: user.claims.sub },
+          email: user.email || undefined,
+          metadata: { userId },
         });
         customerId = customer.id;
         
         // Update profile with customer ID
         await db.update(profiles)
           .set({ stripeCustomerId: customerId })
-          .where(eq(profiles.userId, user.claims.sub));
+          .where(eq(profiles.userId, userId));
       }
 
       const baseUrl = `https://${req.get("host")}`;
@@ -365,8 +363,7 @@ export async function registerRoutes(
   // Customer portal for managing subscription
   app.post("/api/stripe/portal", isAuthenticated, async (req, res) => {
     try {
-      const user = req.user as any;
-      const profile = await storage.getProfile(user.claims.sub);
+      const profile = await storage.getProfile(req.session.userId!);
 
       if (!profile?.stripeCustomerId) {
         return res.status(400).json({ message: "No subscription found" });
