@@ -6,7 +6,7 @@ import {
   type Profile,
   type FullInsertProfile, type FullInsertListing, type FullInsertBooking, type InsertProfile
 } from "@shared/schema";
-import { eq, and, gte, lte, like, desc } from "drizzle-orm";
+import { eq, and, gte, lte, like, desc, or } from "drizzle-orm";
 
 export interface IStorage {
   // Profiles
@@ -94,9 +94,9 @@ export class DatabaseStorage implements IStorage {
     // Get bookings where user is renter OR owner
     const userBookings = await db.select().from(bookings)
       .where(
-        and(
-          eq(bookings.renterId, userId)
-          // OR ownerId = userId (Drizzle OR syntax slightly verbose, keeping simple for now)
+        or(
+          eq(bookings.renterId, userId),
+          eq(bookings.ownerId, userId)
         )
       )
       .orderBy(desc(bookings.startTime));

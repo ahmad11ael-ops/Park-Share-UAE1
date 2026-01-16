@@ -12,6 +12,41 @@ declare module "express-session" {
   }
 }
 
+// Rate limiting store for auth endpoints
+const loginAttempts = new Map<string, { count: number; lastAttempt: number }>();
+const RATE_LIMIT_WINDOW = 15 * 60 * 1000; // 15 minutes
+const MAX_ATTEMPTS = 5;
+
+function isRateLimited(ip: string): boolean {
+  const now = Date.now();
+  const attempts = loginAttempts.get(ip);
+  
+  if (!attempts) return false;
+  
+  // Reset if outside window
+  if (now - attempts.lastAttempt > RATE_LIMIT_WINDOW) {
+    loginAttempts.delete(ip);
+    return false;
+  }
+  
+  return attempts.count >= MAX_ATTEMPTS;
+}
+
+function recordAttempt(ip: string): void {
+  const now = Date.now();
+  const attempts = loginAttempts.get(ip);
+  
+  if (!attempts || now - attempts.lastAttempt > RATE_LIMIT_WINDOW) {
+    loginAttempts.set(ip, { count: 1, lastAttempt: now });
+  } else {
+    loginAttempts.set(ip, { count: attempts.count + 1, lastAttempt: now });
+  }
+}
+
+function clearAttempts(ip: string): void {
+  loginAttempts.delete(ip);
+}
+
 function getSession() {
   const sessionTtl = 7 * 24 * 60 * 60 * 1000; // 1 week
   const pgStore = connectPg(session);
@@ -29,6 +64,7 @@ function getSession() {
     cookie: {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
+      sameSite: "lax", // CSRF protection
       maxAge: sessionTtl,
     },
   });
@@ -39,8 +75,16 @@ export function setupCustomAuth(app: Express) {
   app.use(getSession());
   app.post("/api/auth/register", async (req: Request, res: Response) => {
     try {
+      const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+      
+      // Rate limiting
+      if (isRateLimited(clientIp)) {
+        return res.status(429).json({ message: "Too many attempts. Please try again later." });
+      }
+      
       const parsed = registerSchema.safeParse(req.body);
       if (!parsed.success) {
+        recordAttempt(clientIp);
         return res.status(400).json({ message: parsed.error.errors[0].message });
       }
       
@@ -76,8 +120,16 @@ export function setupCustomAuth(app: Express) {
   
   app.post("/api/auth/login", async (req: Request, res: Response) => {
     try {
+      const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+      
+      // Rate limiting
+      if (isRateLimited(clientIp)) {
+        return res.status(429).json({ message: "Too many login attempts. Please try again in 15 minutes." });
+      }
+      
       const parsed = loginSchema.safeParse(req.body);
       if (!parsed.success) {
+        recordAttempt(clientIp);
         return res.status(400).json({ message: parsed.error.errors[0].message });
       }
       
@@ -85,14 +137,18 @@ export function setupCustomAuth(app: Express) {
       
       const [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
       if (!user || !user.password) {
+        recordAttempt(clientIp);
         return res.status(401).json({ message: "Invalid email or password" });
       }
       
       const isValidPassword = await bcrypt.compare(password, user.password);
       if (!isValidPassword) {
+        recordAttempt(clientIp);
         return res.status(401).json({ message: "Invalid email or password" });
       }
       
+      // Clear rate limit on successful login
+      clearAttempts(clientIp);
       req.session.userId = user.id;
       
       return res.json({ 

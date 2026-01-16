@@ -153,6 +153,54 @@ export async function registerRoutes(
     }
   });
 
+  // Update listing (owner only)
+  app.put("/api/listings/:id", isAuthenticated, async (req, res) => {
+    try {
+      const listingId = Number(req.params.id);
+      const userId = req.session.userId!;
+      
+      const listing = await storage.getListing(listingId);
+      if (!listing) return res.status(404).json({ message: "Listing not found" });
+      
+      // Authorization check - only owner can update
+      if (listing.ownerId !== userId) {
+        return res.status(403).json({ message: "Only the listing owner can update it" });
+      }
+      
+      const input = api.listings.create.input.partial().parse(req.body);
+      const updated = await storage.updateListing(listingId, input);
+      res.json(updated);
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({ message: err.errors[0].message });
+      }
+      console.error(err);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // Delete listing (owner only)
+  app.delete("/api/listings/:id", isAuthenticated, async (req, res) => {
+    try {
+      const listingId = Number(req.params.id);
+      const userId = req.session.userId!;
+      
+      const listing = await storage.getListing(listingId);
+      if (!listing) return res.status(404).json({ message: "Listing not found" });
+      
+      // Authorization check - only owner can delete
+      if (listing.ownerId !== userId) {
+        return res.status(403).json({ message: "Only the listing owner can delete it" });
+      }
+      
+      await storage.deleteListing(listingId);
+      res.json({ message: "Listing deleted successfully" });
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
   // BOOKINGS
   app.get(api.bookings.list.path, isAuthenticated, async (req, res) => {
     const bookings = await storage.getBookings(req.session.userId!);
@@ -201,11 +249,12 @@ export async function registerRoutes(
     res.json(ownerBookings);
   });
 
-  // Approve or reject a booking (owner only)
+  // Approve or reject a booking (owner only) or cancel (owner or renter)
   app.put("/api/bookings/:id/status", isAuthenticated, async (req, res) => {
     try {
       const bookingId = Number(req.params.id);
       const { status } = req.body;
+      const userId = req.session.userId!;
       
       if (!["approved", "rejected", "cancelled"].includes(status)) {
         return res.status(400).json({ message: "Invalid status. Use: approved, rejected, or cancelled" });
@@ -215,9 +264,22 @@ export async function registerRoutes(
       const booking = await storage.getBooking(bookingId);
       if (!booking) return res.status(404).json({ message: "Booking not found" });
       
+      // Authorization checks
+      const isOwner = booking.ownerId === userId;
+      const isRenter = booking.renterId === userId;
+      
+      if (!isOwner && !isRenter) {
+        return res.status(403).json({ message: "You don't have permission to update this booking" });
+      }
+      
       // Only owner can approve/reject
-      if (booking.ownerId !== req.session.userId) {
-        return res.status(403).json({ message: "Only the parking owner can update booking status" });
+      if ((status === "approved" || status === "rejected") && !isOwner) {
+        return res.status(403).json({ message: "Only the parking owner can approve or reject bookings" });
+      }
+      
+      // Both owner and renter can cancel
+      if (status === "cancelled" && !isOwner && !isRenter) {
+        return res.status(403).json({ message: "Only booking parties can cancel" });
       }
       
       const updatedBooking = await storage.updateBookingStatus(bookingId, status);
@@ -316,6 +378,15 @@ export async function registerRoutes(
   app.post("/api/stripe/checkout", isAuthenticated, async (req, res) => {
     try {
       const { priceId, emirate } = req.body;
+      
+      // Input validation
+      if (!priceId || typeof priceId !== 'string') {
+        return res.status(400).json({ message: "Invalid price ID" });
+      }
+      if (!emirate || typeof emirate !== 'string') {
+        return res.status(400).json({ message: "Invalid emirate" });
+      }
+      
       const userId = req.session.userId!;
       const stripe = await getUncachableStripeClient();
 
@@ -365,6 +436,11 @@ export async function registerRoutes(
   app.post("/api/stripe/verify-session", isAuthenticated, async (req, res) => {
     try {
       const { sessionId } = req.body;
+      
+      if (!sessionId || typeof sessionId !== 'string') {
+        return res.status(400).json({ message: "Invalid session ID" });
+      }
+      
       const userId = req.session.userId!;
       const stripe = await getUncachableStripeClient();
 
@@ -375,6 +451,12 @@ export async function registerRoutes(
 
       if (session.payment_status !== 'paid') {
         return res.status(400).json({ message: "Payment not completed" });
+      }
+      
+      // Verify the session belongs to this user's customer
+      const profile = await storage.getProfile(userId);
+      if (profile?.stripeCustomerId && session.customer !== profile.stripeCustomerId) {
+        return res.status(403).json({ message: "Session does not belong to this user" });
       }
 
       // Get the emirate from metadata
