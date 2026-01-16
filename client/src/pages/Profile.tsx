@@ -5,16 +5,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useState, useEffect } from "react";
-import { Loader2, Phone, BadgeCheck, Save } from "lucide-react";
+import { Loader2, Phone, BadgeCheck, Save, Crown, CreditCard } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation, useLanguage } from "@/lib/i18n";
+import { Link } from "wouter";
 
 export default function Profile() {
   const { user } = useAuth();
   const { data: profile, isLoading } = useProfile();
   const { mutate: updateProfile, isPending } = useUpdateProfile();
   const { toast } = useToast();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const { isRTL } = useLanguage();
 
   const [formData, setFormData] = useState({
@@ -103,6 +104,64 @@ export default function Profile() {
             </Button>
           </div>
         </form>
+
+        {/* Subscription Section */}
+        <div className="p-8 border-t border-slate-100">
+          <h3 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+            <Crown className="w-5 h-5 text-primary" />
+            {language === 'ar' ? 'الاشتراك' : 'Subscription'}
+          </h3>
+          
+          {profile?.subscriptionTier && profile.subscriptionTier !== "free" ? (
+            <div className="bg-green-50 border border-green-200 rounded-xl p-4">
+              <div className="flex items-center gap-2 mb-2">
+                <BadgeCheck className="w-5 h-5 text-green-600" />
+                <span className="font-semibold text-green-800">
+                  {language === 'ar' ? 'اشتراك نشط' : 'Active Subscription'}
+                </span>
+              </div>
+              <p className="text-green-700 text-sm mb-4">
+                {language === 'ar' 
+                  ? `خطتك الحالية: ${profile.subscriptionTier}`
+                  : `Current plan: ${profile.subscriptionTier}`}
+              </p>
+              <Button 
+                variant="outline"
+                className="border-green-300 text-green-700 hover:bg-green-100"
+                onClick={async () => {
+                  try {
+                    const res = await fetch("/api/stripe/portal", {
+                      method: "POST",
+                      credentials: "include",
+                    });
+                    const { url } = await res.json();
+                    if (url) window.location.href = url;
+                  } catch (error) {
+                    toast({ title: t('error'), description: t('somethingWentWrong'), variant: "destructive" });
+                  }
+                }}
+                data-testid="button-manage-subscription"
+              >
+                <CreditCard className={`w-4 h-4 ${isRTL ? 'ml-2' : 'mr-2'}`} />
+                {language === 'ar' ? 'إدارة الاشتراك' : 'Manage Subscription'}
+              </Button>
+            </div>
+          ) : (
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
+              <p className="text-slate-600 mb-4">
+                {language === 'ar' 
+                  ? 'لا يوجد لديك اشتراك نشط. اشترك الآن لإضافة مواقف السيارات.'
+                  : 'You don\'t have an active subscription. Subscribe now to list parking spaces.'}
+              </p>
+              <Link href="/pricing">
+                <Button className="bg-primary hover:bg-primary/90" data-testid="button-subscribe">
+                  <Crown className={`w-4 h-4 ${isRTL ? 'ml-2' : 'mr-2'}`} />
+                  {language === 'ar' ? 'عرض الخطط' : 'View Plans'}
+                </Button>
+              </Link>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

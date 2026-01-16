@@ -101,7 +101,7 @@ export default function Pricing() {
 
   const handleSubscribe = async (priceId: string, emirate: string) => {
     if (!isAuthenticated) {
-      window.location.href = "/api/login";
+      window.location.href = "/login";
       return;
     }
 

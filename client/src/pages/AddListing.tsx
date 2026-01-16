@@ -1,13 +1,15 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useCreateListing } from "@/hooks/use-listings";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Loader2, MapPin } from "lucide-react";
+import { Loader2, MapPin, Crown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation, useLanguage } from "@/lib/i18n";
+import { useProfile } from "@/hooks/use-profiles";
+import { Link } from "wouter";
 
 export default function AddListing() {
   const [, setLocation] = useLocation();
@@ -15,6 +17,10 @@ export default function AddListing() {
   const { toast } = useToast();
   const { t, language } = useTranslation();
   const { isRTL } = useLanguage();
+  const { data: profile, isLoading: profileLoading } = useProfile();
+  
+  // Check if user has active subscription
+  const hasActiveSubscription = profile?.subscriptionTier && profile.subscriptionTier !== "free";
 
   const [form, setForm] = useState({
     title: "",
@@ -53,6 +59,40 @@ export default function AddListing() {
   const sizeOptions = language === 'ar'
     ? [{ value: "Compact", label: t('compact') }, { value: "Standard", label: t('standard') }, { value: "Large / SUV", label: t('largeSuv') }]
     : [{ value: "Compact", label: "Compact" }, { value: "Standard", label: "Standard" }, { value: "Large / SUV", label: "Large / SUV" }];
+
+  if (profileLoading) {
+    return (
+      <div className="flex justify-center items-center min-h-[50vh]">
+        <Loader2 className="animate-spin w-8 h-8 text-primary" />
+      </div>
+    );
+  }
+
+  // Show subscription required message if user doesn't have active subscription
+  if (!hasActiveSubscription) {
+    return (
+      <div className={`max-w-2xl mx-auto px-4 py-8 pb-24 ${isRTL ? 'rtl' : 'ltr'}`}>
+        <div className="bg-white p-8 rounded-3xl border border-slate-100 shadow-sm text-center">
+          <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
+            <Crown className="w-8 h-8 text-primary" />
+          </div>
+          <h1 className="text-2xl font-display font-bold text-slate-900 mb-2">
+            {language === 'ar' ? 'اشتراك مطلوب' : 'Subscription Required'}
+          </h1>
+          <p className="text-slate-500 mb-6">
+            {language === 'ar' 
+              ? 'تحتاج إلى اشتراك نشط لإضافة مواقف السيارات. اختر خطة تناسب احتياجاتك.'
+              : 'You need an active subscription to list parking spaces. Choose a plan that fits your needs.'}
+          </p>
+          <Link href="/pricing">
+            <Button className="bg-primary hover:bg-primary/90" data-testid="button-view-pricing">
+              {language === 'ar' ? 'عرض الخطط' : 'View Plans'}
+            </Button>
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={`max-w-2xl mx-auto px-4 py-8 pb-24 ${isRTL ? 'rtl' : 'ltr'}`}>
