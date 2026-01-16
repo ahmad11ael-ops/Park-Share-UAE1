@@ -1,0 +1,931 @@
+# 🚗 ParkShare UAE - Comprehensive App Development Prompt
+
+## 📋 App Overview
+Create a **peer-to-peer parking rental marketplace** that connects parking space owners with renters across the UAE. The app operates on a **cash-based payment model** between users, with owners paying monthly subscriptions to list their spaces.
+
+---
+
+## 🎯 Core Business Model
+
+### Revenue Structure
+- **Individual Parking Owners**: Pay monthly subscription to list parking spaces
+- **Parking Operators (Investment Lots)**: Pay AED 499/month for unlimited listings within same facility
+- **Renters**: Use the platform 100% FREE
+- **Payment Between Users**: All rental payments are CASH directly between owner and renter
+
+### Subscription Pricing (Monthly)
+
+**Individual Owners - By Emirate:**
+- Dubai: AED 79/month for first parking
+- Sharjah: AED 59/month for first parking  
+- Abu Dhabi: AED 69/month for first parking
+- Other Emirates: AED 49/month for first parking
+- Additional Parking: +AED 39 per extra space
+
+**Annual Plans:**
+- 20% discount (10 months price for 12 months service)
+
+**Premium Listing:**
+- +AED 49/month to appear at top of search results
+- Featured badge on listing
+
+**Parking Operators/Investment Lots:**
+- AED 499/month flat rate
+- Unlimited parking spaces within same facility
+- Special "Verified Operator" badge
+- Can offer bulk hourly deals (e.g., 9 AM - 6 PM weekdays)
+
+---
+
+## 🌟 Key Features & Functionality
+
+### 1. User Registration & Authentication
+- **Phone number only** registration (no email required initially)
+- SMS verification code
+- One account can act as both owner and renter
+- Profile includes:
+  - Name
+  - Phone number (visible to other party AFTER booking confirmation)
+  - Emirates ID (stored, not displayed)
+  - User rating (visible to all)
+
+### 2. Parking Listing Creation (Owners)
+
+**Required Information:**
+- Building name
+- Exact floor number
+- Parking space number
+- Complete address
+- 3-5 photos (MANDATORY - include one video option)
+- GPS coordinates (auto-captured, precise location shown ONLY after booking)
+- Parking type: Covered/Open-air/Basement
+- Size category: Compact/Standard/Large Vehicle
+
+**Availability Settings:**
+- Hourly rental with custom minimum (default 1 hour)
+- Daily rental
+- Weekly rental
+- Monthly rental
+- Custom time blocks (e.g., "Mon-Fri 9AM-4PM monthly")
+- Owner sets ALL prices completely
+
+**Additional Details:**
+- Entry/exit instructions
+- Security features (cameras, guard, gate code)
+- Accessibility notes
+- Distance from elevator/entrance
+
+### 3. Smart Search & Discovery
+
+**Map-Based Interface:**
+- Default search radius: 3 km (user adjustable)
+- Real-time location sharing
+- Shows available parking as pins on map
+- Color-coded by price range
+
+**Advanced Filters:**
+- Price range slider
+- Distance from current location
+- Availability (immediate/future)
+- Parking type (covered/open/basement)
+- Size (compact/standard/large)
+- Rating (star filter)
+- Sort by: Closest/Cheapest/Highest Rated/Premium First
+
+**Search Features:**
+- Save favorite locations
+- Save favorite parking spaces
+- Search history (last 10 searches)
+- "Notify me" for specific areas when parking becomes available
+
+### 4. Booking System
+
+**Booking Flow:**
+1. Renter selects parking on map
+2. Views photos, details, pricing, owner rating
+3. Chooses date/time/duration
+4. Confirms booking (AUTOMATIC approval)
+5. Owner's phone number revealed
+6. Receives SMS confirmation
+7. Gets detailed directions and entry instructions
+
+**Booking Rules:**
+- Minimum 1 hour (unless owner sets different minimum)
+- Maximum advance booking: 90 days
+- Cancellation FREE up to 1 hour before start time
+- After cancellation deadline: booking remains active (owner can report no-show)
+
+**Notification Schedule (For Renters):**
+Automated reminders via SMS/Push:
+- 3 hours before: "Your parking at [Location] starts in 3 hours"
+- 2 hours 45 min before: Reminder
+- 2 hours 30 min before: Reminder  
+- 2 hours 15 min before: Reminder
+- 2 hours before: Reminder
+- (Continue every 15 minutes)
+- 1 hour before: Final cancellation window
+- 15 minutes before: "Parking starts soon - Entry code: [XXX]"
+- At start time: "Your parking has started"
+- 15 min before end: "Parking ends in 15 minutes"
+- At end time: "Parking ended - Please vacate"
+
+**Notification Schedule (For Owners):**
+- Immediately upon new booking
+- 2 hours before booking start
+- At booking start time  
+- At booking end time
+- If renter extends/modifies
+
+### 5. Extension & Modification
+
+**During Active Booking:**
+- Renter can request extension via app
+- Owner receives instant notification
+- Owner approves/rejects within app
+- If approved, renter notified of new price
+- Payment remains cash upon conclusion
+
+**Owner Cancellation:**
+- Allowed up to 2 hours before booking start
+- After 2 hours: Booking is CONFIRMED and locked
+- Frequent cancellations trigger warning system (see penalties below)
+- Owner must provide cancellation reason
+
+### 6. Bid System (Special Feature)
+
+**For Renters Seeking Long-term Parking:**
+
+**Creating a Request:**
+- Renter posts: "Looking for parking near [Area]"
+- Specifies: Days/Times needed, duration (weekly/monthly), budget range
+- Request visible to ALL users as notification
+- Request details (full address, contact) ONLY visible to subscribed owners
+
+**For Owners to View Full Details:**
+- Must have active subscription
+- Can submit their offer with price and parking details
+- Renter reviews all offers
+- Renter selects preferred offer
+- Both parties negotiate via in-app messaging
+- Finalize deal (cash payment in person)
+
+**Bid Request Expiry:**
+- Owner sets expiry (24h, 48h, 1 week, 2 weeks, 1 month)
+- Auto-closes after expiry
+- Can be manually closed by renter
+
+### 7. Rating & Review System
+
+**After Each Booking:**
+- Both parties invited to rate (1-5 stars)
+- Optional written review
+- Reviews publicly visible
+- Cannot edit after submission
+- Response allowed from rated party
+
+**Rating Categories:**
+- **For Owners**: Accuracy, Cleanliness, Communication, Location
+- **For Renters**: Punctuality, Respectfulness, Communication
+
+**Verified Badge System:**
+- "Verified Owner" after 10+ bookings with 4.5+ rating
+- "Verified Operator" for parking lot businesses
+- "Trusted Renter" after 10+ bookings with 4.5+ rating
+
+### 8. In-App Communication
+
+**Messaging System:**
+- Available ONLY after booking confirmation
+- Text only (no file sharing for security)
+- Automated translation (Arabic/English/Urdu)
+- Push notifications for new messages
+- Message history retained for 90 days
+
+**Phone Display:**
+- Owner's phone shown to renter after booking
+- Renter's phone shown to owner after booking
+- Encourages direct communication for entry instructions
+
+### 9. Penalties & Moderation
+
+**Automatic Warning System:**
+
+**For Owners:**
+- 1st late cancellation (within 2h): Warning message
+- 2nd offense within 30 days: 7-day account suspension
+- 3rd offense within 90 days: 30-day suspension
+- False listing reported: Immediate investigation + account freeze pending review
+
+**For Renters:**
+- No-show without cancellation: Warning
+- 2nd no-show within 30 days: Temporary booking restriction (7 days)
+- 3rd offense: Account review
+- Overstaying >30 min repeatedly: Warning system
+
+**Investigation Process:**
+- User reports issue via app
+- Reported party notified and asked to respond within 24h
+- Evidence requested (photos for parking disputes)
+- Decision within 48 hours
+- Appeals allowed once per case
+
+**Account Suspension:**
+- User cannot create new listings/bookings
+- Active bookings honored
+- Subscription paused (no charges during suspension)
+- Reinstatement after period or appeal approval
+
+### 10. Payment Integration
+
+**Subscription Payments:**
+- Credit/Debit cards (Visa, Mastercard, Amex)
+- Apple Pay
+- Google Pay  
+- Auto-renewal enabled by default
+- Renewal reminders 7 days and 1 day before
+
+**Trial Period:**
+- 7 days FREE for new owners
+- Must add payment method upfront
+- Cancel anytime during trial = no charge
+- Converts to paid after 7 days
+
+**Rental Payments:**
+- 100% CASH between owner and renter
+- App does NOT process rental payments
+- Clearly stated in every listing: "Payment: Cash on-site"
+
+---
+
+## 🎨 Design & UX
+
+### Visual Design
+**Color Palette:**
+- Primary: Deep Teal (#0D7377) - trust and modernity
+- Secondary: Coral Orange (#FF8552) - energy and warmth
+- Accent: Gold (#FFB800) - premium feel  
+- Background: Off-white (#F8F9FA)
+- Text: Charcoal (#2D3436)
+
+**Typography:**
+- Headings: Montserrat Bold
+- Body: Inter Regular
+- Arabic: Cairo/Tajawal
+
+**Design Principles:**
+- Clean, minimal interface
+- Large touch targets (min 44x44px)
+- High contrast for readability
+- Smooth micro-animations
+- Bottom navigation for core actions
+
+### Home Screen Layout
+
+**Map View (Default):**
+- Full-screen interactive map
+- Floating search bar at top
+- Filter button (top right)
+- "My Location" button (bottom right)  
+- Parking pins clustered when zoomed out
+- Tap pin → preview card slides up
+- Swipe up card → full listing details
+
+**List View Toggle:**
+- Grid of parking cards
+- Infinite scroll
+- Quick filters at top
+- Pull to refresh
+
+### Key Screens
+
+1. **Onboarding** (3 slides)
+   - "Find parking near you"
+   - "List your space, earn money"  
+   - "100% secure, cash payments"
+
+2. **Home/Map**
+   - Interactive map with parking locations
+   - Search bar with autocomplete
+   - Quick filters (Price, Distance, Type)
+   - Bottom nav: Home, Search, Favorites, Bookings, Profile
+
+3. **Listing Details**
+   - Photo carousel (swipeable)
+   - Owner name + rating
+   - Price breakdown (hourly/daily/monthly)
+   - Calendar availability  
+   - Amenities icons
+   - Reviews section
+   - "Book Now" CTA button
+
+4. **Booking Confirmation**
+   - Booking summary
+   - Owner contact revealed
+   - Entry instructions
+   - Add to calendar button
+   - Navigate to location button
+   - "Contact Owner" quick action
+
+5. **Owner Dashboard**
+   - Earnings summary (potential)
+   - Active bookings timeline
+   - Calendar view of bookings  
+   - Quick stats (views, bookings, rating)
+   - Add new parking CTA
+
+6. **Bid Requests Feed**
+   - Card-based layout
+   - "New requests" at top
+   - Shows: Area, dates, budget (blurred details for non-subscribers)
+   - Subscribe CTA for non-paying owners
+   - "Make Offer" button for subscribers
+
+---
+
+## 🛡️ Terms & Conditions (Critical)
+
+### Liability Disclaimers (Prominent Display)
+
+**Platform Role:**
+"ParkShare UAE is a MARKETPLACE ONLY. We connect parking owners with renters. We DO NOT own, manage, or control any parking spaces. We are NOT responsible for:"
+
+- Accuracy of parking listings
+- Quality, safety, or legality of parking spaces  
+- Any damage, theft, or loss at parking locations
+- Disputes between owners and renters
+- Late arrivals, overstays, or no-shows
+- Payment collection or disputes
+- Vehicle damage or towing
+- Access issues or incorrect entry codes
+- Any injuries or accidents on parking premises
+
+**User Responsibilities:**
+
+*Owners Must:*
+- Provide accurate parking information
+- Ensure legal right to rent the space
+- Maintain safe, accessible parking conditions
+- Respond to renters promptly  
+- Honor confirmed bookings
+- Handle payment collection directly
+
+*Renters Must:*
+- Verify parking suitability before booking
+- Arrive/depart on time
+- Park responsibly and follow owner's instructions
+- Pay the owner directly in cash  
+- Report any issues immediately
+- Not sublease the parking space
+
+**Payment Disclaimers:**
+- "All payments are CASH between users"
+- "ParkShare does not handle, store, or process rental payments"  
+- "We cannot mediate payment disputes"
+- "Subscription fees are non-refundable"
+
+**Dispute Resolution:**
+- Users resolve disputes directly
+- Platform can facilitate communication only
+- Repeated violations may result in account suspension  
+- Users waive right to sue platform for user-to-user disputes
+
+**Overstay Policy:**
+- "Renters overstaying risk towing at owner's discretion"
+- "Platform not liable for overstay consequences"
+- "Owner must notify renter before towing"
+
+**Data & Privacy:**
+- Location data used for search only  
+- Phone numbers shared only after booking
+- Users consent to receiving SMS notifications
+- Data not sold to third parties
+
+---
+
+## 📱 Technical Requirements
+
+### Platform Compatibility
+- iOS 14+ (App Store)
+- Android 8+ (Google Play)
+- Responsive web version (optional Phase 2)
+
+### Core Technologies Needed
+- Real-time GPS/mapping (Google Maps API or Mapbox)
+- Push notifications (Firebase Cloud Messaging)
+- SMS gateway for verification and alerts
+- Image upload/storage (max 5MB per image)
+- Video upload (max 30 seconds, 20MB)
+
+### Localization
+- **Languages**: Arabic (RTL), English (LTR), Urdu (RTL)
+- Dynamic language switching
+- Auto-detect device language
+- All strings externalized
+
+### Offline Capability
+- Cache last viewed listings
+- Offline map viewing (limited radius)
+- Queue actions when offline (sync when online)
+
+### Security Features
+- Phone number verification required
+- Rate limiting on SMS to prevent abuse
+- Image content moderation (AI-based)  
+- Report/block user functionality
+- Encrypted messaging
+- Secure payment processing for subscriptions (PCI DSS compliant)
+
+---
+
+## 🌍 Weather Integration (Optional Enhancement)
+
+**For Each Listing:**
+- Show current weather icon
+- "Open-air parking - Clear skies today ☀️"  
+- "Covered parking - Protected from rain 🌧️"
+- Helps renters choose appropriately
+
+**Data Source:**
+- OpenWeatherMap API
+- Real-time updates
+
+---
+
+## 🗺️ Navigation Integration
+
+**After Booking Confirmation:**
+- "Navigate with Google Maps" button
+- "Navigate with Waze" button  
+- Opens external app with parking coordinates
+- Automatic arrival notification when within 100m
+
+---
+
+## 📊 Analytics Dashboard (Owner Only)
+
+**Metrics Shown:**
+- Total views (last 30 days)
+- Booking conversion rate
+- Average rating  
+- Total bookings completed
+- Revenue potential (calculated by bookings × prices)
+- Peak booking hours/days
+- Comparison to similar listings nearby
+
+---
+
+## 🚀 Launch Strategy
+
+### Phase 1: MVP (Lovable Build)
+- Basic registration/login
+- List parking with photos
+- Map-based search  
+- Simple booking flow
+- Cash payment only
+- SMS notifications
+- Basic ratings
+
+### Phase 2: Enhanced (Post-Launch)
+- Bid request system
+- Premium listings
+- In-app messaging  
+- Advanced analytics
+- Weather integration
+- Multiple languages
+
+### Phase 3: Scale
+- Operator accounts with bulk management
+- Parking space verification program
+- Insurance partnerships  
+- Integration with parking garages
+- Regional expansion beyond UAE
+
+---
+
+## 💡 Unique Selling Points (USP)
+
+1. **100% Free for Renters** - No platform fees, no booking fees
+2. **Hyperlocal** - UAE-focused with emirate-specific features  
+3. **Cash-Based** - Familiar, trusted payment method
+4. **Flexible Pricing** - Owners set their own rates completely
+5. **Transparent** - Real photos, real ratings, real phone contact
+6. **Smart Notifications** - Never miss or overstay a booking
+7. **Bid System** - Unique feature for long-term parking hunters
+
+---
+
+## ⚠️ Legal & Compliance
+
+### Required Legal Pages
+1. Terms of Service (detailed liability disclaimers)
+2. Privacy Policy (data collection, usage, sharing)  
+3. Cookie Policy (if web version)
+4. Community Guidelines (acceptable use)
+5. Owner Agreement (separate from ToS)
+6. Renter Agreement (separate from ToS)
+
+### Mandatory Acknowledgments
+- Users must check "I have read and agree" boxes
+- Cannot proceed without acceptance  
+- Version tracking of accepted terms
+- Re-acceptance required on major updates
+
+### Business Licensing
+- UAE commercial license required
+- VAT registration (if revenue > threshold)  
+- Consumer protection compliance
+- Data protection law compliance (UAE/GCC)
+
+---
+
+## 📈 Success Metrics
+
+### Key Performance Indicators (KPIs)
+- Monthly Active Owners
+- Monthly Active Renters  
+- Booking Completion Rate
+- Average Rating (owners and renters)
+- Subscription Renewal Rate
+- Time to First Booking (new owners)
+- Search-to-Book Conversion
+
+### Growth Targets (Year 1)
+- 500+ listed parking spaces (Sharjah)
+- 2,000+ registered renters  
+- 70%+ booking completion rate
+- 4.2+ average rating
+- Expand to Dubai and Abu Dhabi
+
+---
+
+## 🎯 App Name Suggestions
+
+1. **ParkShare UAE** - Simple, clear, memorable
+2. **SpotSwap** - Modern, catchy  
+3. **ParkEase Emirates** - Premium feel
+4. **MySpot UAE** - Personal, accessible
+5. **ParkHub** - Tech-forward
+
+**Recommended: ParkShare UAE**
+- Clear value proposition
+- Easy to remember
+- Works in all languages  
+- Available domain (.ae, .com)
+
+---
+
+## 🎨 App Icon Concepts
+
+**Design Elements:**
+- Stylized "P" shape
+- Car silhouette  
+- Location pin
+- UAE flag colors (subtle accent)
+- Clean, modern, recognizable at small sizes
+
+---
+
+## 🔔 Final Implementation Notes for Lovable
+
+1. **Start with map view** - Most intuitive for parking discovery
+2. **Emphasize visual design** - Modern, smooth, premium feel  
+3. **Prioritize mobile UX** - Large buttons, easy navigation
+4. **Clear CTAs** - Every screen has obvious next step
+5. **Minimize text** - Use icons, images, and visual hierarchy
+6. **Fast loading** - Optimize images, lazy load content
+7. **Error handling** - Friendly messages, clear recovery steps  
+8. **Accessibility** - Color contrast, screen reader support, large text options
+
+---
+
+## 🚦 Build Priority Order
+
+### Critical Path (Must Have for Launch):
+1. User registration (phone verification)
+2. Create parking listing (with photos)
+3. Map-based search and filtering  
+4. Booking creation and confirmation
+5. SMS notifications (booking confirmations, reminders)
+6. Rating system (post-booking)
+7. Owner dashboard (active bookings, earnings)
+8. Terms & Conditions display and acceptance
+
+### Important (Phase 1.5):
+9. Bid request system
+10. In-app messaging  
+11. Payment integration for subscriptions
+12. Premium listings
+13. Multi-language support
+14. Advanced filters
+
+### Nice to Have (Phase 2):
+15. Weather integration
+16. Analytics dashboard  
+17. Favorite/saved searches
+18. Push notifications (in addition to SMS)
+19. Social sharing
+20. Referral program
+
+---
+
+## 💬 Sample User Flows
+
+### Flow 1: First-Time Renter
+1. Opens app → sees map with nearby parking
+2. Taps "Allow Location" → map centers on current location  
+3. Sees pins for available parking within 3km
+4. Taps pin → preview card slides up with photo, price, rating
+5. Swipes up → full listing details
+6. Taps "Book Now" → selects date/time
+7. Confirms booking → owner's phone revealed
+8. Receives SMS confirmation with entry instructions  
+9. Gets reminder notifications leading up to booking
+10. Arrives, parks, pays owner cash
+11. Receives "rate your experience" notification after booking ends
+
+### Flow 2: First-Time Owner
+1. Downloads app, registers with phone number
+2. Taps "List Your Parking" button  
+3. Enters building name, floor, space number
+4. Takes 3-5 photos of the parking
+5. Sets availability (hourly, daily, weekly, monthly)
+6. Sets pricing for each option  
+7. Reviews and publishes listing
+8. Prompted to start 7-day free trial (adds payment method)
+9. Listing goes live on map
+10. Receives notification when first booking comes in
+11. Confirms booking details with renter via phone/message  
+12. Meets renter, collects cash payment
+13. Rates renter after booking ends
+
+### Flow 3: Bid Request (Renter Seeking Monthly Parking)
+1. Renter taps "Looking for Parking?" button
+2. Fills out form: Area (Al Nahda, Sharjah), Days (Mon-Fri), Time (9 AM - 6 PM), Duration (Monthly), Budget (AED 300-400)  
+3. Sets expiry (1 week)
+4. Publishes request → visible to all users as notification
+5. Subscribed owners see full details and can submit offers
+6. Renter receives offers from 5 owners with photos and prices
+7. Reviews offers, selects best one  
+8. Contacts owner via in-app message
+9. Agrees on terms, meets in person
+10. Pays first month cash, receives access details
+11. Booking tracked in app for rating purposes
+
+---
+
+## 🎁 Gamification Ideas (Future Enhancement)
+
+- **Badges**: "Early Bird" (10+ bookings), "Superhost" (50+ bookings with 4.8+ rating), "Local Expert" (listings in 3+ areas)
+- **Leaderboard**: Top-rated owners by emirate  
+- **Referral Rewards**: Free month subscription for referring 3 owners who subscribe
+- **Streak Tracking**: X consecutive months with no cancellations
+
+---
+
+## 📞 Customer Support
+
+### In-App Support
+- Help Center with FAQs (searchable)
+- "Report a Problem" form  
+- Email support: support@parkshare.ae
+- WhatsApp support: +971-XX-XXX-XXXX
+- Response time: 24 hours for non-urgent, 2 hours for urgent (active booking issues)
+
+### Common Support Scenarios
+1. **Lost/wrong entry code** → Owner contacted immediately  
+2. **Parking occupied** → Investigation, possible refund of subscription day, owner penalty
+3. **Payment dispute** → Mediation offered, but users responsible
+4. **Account suspension appeal** → Reviewed within 48h
+5. **Technical issues** → Troubleshooting guide, live chat for premium users
+
+---
+
+## 🎬 Onboarding Tutorial (First-Time User)
+
+**3-Screen Interactive Walkthrough:**
+
+**Screen 1:** "Welcome to ParkShare UAE!"
+- Visual: Animated map with parking pins popping up
+- Text: "Find parking near you instantly"  
+- CTA: "Next"
+
+**Screen 2:** "List Your Space"
+- Visual: Person adding photos of parking
+- Text: "Earn money by renting your empty parking"
+- CTA: "Next"
+
+**Screen 3:** "Safe & Simple"  
+- Visual: Cash exchange icon, 5-star rating
+- Text: "Cash payments, verified users, transparent ratings"
+- CTA: "Get Started"
+
+**After Tutorial:**
+- Ask permission: "Allow ParkShare to access your location?"  
+- Ask permission: "Allow notifications for booking updates?"
+- Option: "Skip for now" (but request again when relevant)
+
+---
+
+## 🔐 Safety Features
+
+1. **Verified Phone Numbers** - SMS authentication required
+2. **Photo Verification** - Owners must upload real parking photos  
+3. **Rating Transparency** - All ratings publicly visible
+4. **Report System** - Easy reporting for fake listings, misconduct
+5. **Two-Way Ratings** - Both parties rate each other (accountability)
+6. **Emergency Contact** - Support line for active booking issues  
+7. **Blocked Users** - Users can block others from seeing/booking their listings
+
+---
+
+## 🌟 Premium Features (Future Monetization)
+
+### For Owners (Optional Paid Upgrades)
+- **Boost Listing** - AED 20/week to appear in top 3 search results  
+- **Featured Badge** - Highlighted listing card
+- **Analytics Pro** - Detailed insights, competitor comparison
+- **Priority Support** - Faster response times
+
+### For Renters (Keep Free!)
+- Renters ALWAYS use platform 100% free
+- No booking fees, no service charges, no hidden costs  
+- This is a core brand promise
+
+---
+
+## 🎤 Marketing & Launch
+
+### Pre-Launch
+- Landing page with email signup
+- Social media teasers (Instagram, Facebook, TikTok)  
+- Influencer partnerships (UAE car/lifestyle influencers)
+- Beta testing program (100 users in Sharjah)
+
+### Launch Campaign
+- "Find parking in 30 seconds" challenge  
+- Referral incentives (free month for owner referrals)
+- PR outreach to UAE tech and lifestyle media
+- Google/Facebook ads targeting car owners in Sharjah, Dubai, Abu Dhabi
+
+### Post-Launch Growth
+- Content marketing (blog on parking tips, UAE driving laws)  
+- Partnerships with residential buildings
+- Corporate packages for businesses with parking to rent
+- Seasonal campaigns (Ramadan, summer travel, Dubai Shopping Festival)
+
+---
+
+## ✅ Quality Assurance Checklist
+
+Before submitting to app stores:
+
+- [ ] All screens load under 2 seconds
+- [ ] GPS location accuracy within 10 meters  
+- [ ] SMS notifications delivered within 30 seconds
+- [ ] Images compressed (<500KB per photo)
+- [ ] Forms have proper validation and error messages
+- [ ] App works offline (cached content)  
+- [ ] All text translated (Arabic, English, Urdu)
+- [ ] RTL layout works perfectly for Arabic/Urdu
+- [ ] Privacy policy and ToS accessible from all screens
+- [ ] Payment processing secure (PCI DSS)
+- [ ] User can delete their account and data  
+- [ ] Deep linking works (email/SMS links open app)
+- [ ] Push notifications have proper permissions
+- [ ] App doesn't crash under low memory
+- [ ] Tested on 10+ device types (iOS/Android)
+
+---
+
+## 📋 Lovable Development Instructions
+
+### Step 1: Setup Core Architecture
+```
+- Implement phone authentication (Firebase Auth or similar)
+- Setup map integration (Google Maps API)
+- Create database schema (users, listings, bookings, ratings)  
+- Configure image storage (Firebase Storage or AWS S3)
+- Setup SMS gateway (Twilio or similar)
+```
+
+### Step 2: Build Listing Management
+```
+- Create listing form with photo upload (max 5 photos + 1 video)
+- Implement GPS coordinate capture  
+- Build availability calendar
+- Add pricing configurator (hourly/daily/weekly/monthly)
+- Create listing detail view
+```
+
+### Step 3: Implement Search & Discovery
+```
+- Map view with clustering  
+- Filter system (price, distance, type, rating)
+- Search bar with autocomplete
+- List view toggle
+- Favorite/save functionality
+```
+
+### Step 4: Booking Flow
+```  
+- Date/time picker
+- Booking confirmation screen
+- SMS notification triggers
+- Owner/renter contact reveal
+- Booking management dashboard
+```
+
+### Step 5: Ratings & Reviews
+```
+- Post-booking rating prompt  
+- Star rating + written review
+- Public profile with rating history
+- Verified badge logic
+```
+
+### Step 6: Subscription & Payments
+```
+- Payment gateway integration (Stripe/Checkout.com)  
+- Subscription management
+- Free trial logic
+- Auto-renewal handling
+- Invoice generation
+```
+
+### Step 7: Polish & Optimization
+```  
+- Implement design system
+- Add micro-animations
+- Optimize images and API calls
+- Multi-language support
+- Error handling and edge cases
+- Analytics integration (Firebase Analytics)
+```
+
+### Step 8: Testing & Deployment
+```
+- Internal testing (TestFlight, Google Play Beta)  
+- Bug fixes and optimization
+- App Store listing preparation
+- Compliance review (Terms, Privacy Policy)
+- Submit to App Store and Google Play
+```
+
+---
+
+## 🎨 Design System Components
+
+### Buttons
+- **Primary**: Solid teal, white text, rounded 12px
+- **Secondary**: Outlined teal, teal text, rounded 12px  
+- **Disabled**: Gray, 50% opacity
+- **Destructive**: Red fill, white text (for cancellations/deletions)
+
+### Cards
+- White background, 16px padding, shadow: 0 2px 8px rgba(0,0,0,0.1)  
+- Rounded corners: 16px
+- Hover state: slight lift animation
+
+### Input Fields
+- 56px height, 16px horizontal padding
+- Border: 1px solid #E0E0E0  
+- Focus: 2px teal border
+- Error: Red border + error text below
+- Label: 12px above field
+
+### Typography Scale
+- **H1**: 32px, Bold  
+- **H2**: 24px, Semibold
+- **H3**: 20px, Medium
+- **Body**: 16px, Regular
+- **Caption**: 14px, Regular
+- **Small**: 12px, Regular
+
+### Spacing System
+- Use 8px base unit  
+- Standard gaps: 8px, 16px, 24px, 32px, 48px
+
+### Icons
+- Use consistent icon library (Lucide React or Heroicons)
+- 24px standard size, 20px for inline text  
+- Stroke width: 2px
+
+---
+
+## 🚀 Go Build ParkShare UAE!
+
+This prompt provides everything needed to create a world-class parking marketplace. The business model is proven (inspired by Airbnb/Dubizzle), the market need is clear, and the execution plan is comprehensive.
+
+**Key Success Factors:**
+1. Simple, beautiful UX (like Instagram)
+2. Trust & safety (ratings, verification)  
+3. Fair pricing (affordable subscriptions)
+4. Responsive support (WhatsApp, email)
+5. Iterative improvements based on user feedback
+
+**Remember:** Start with MVP (core features), launch in Sharjah, gather feedback, iterate rapidly, then expand to Dubai and beyond.
+
+**Estimated Build Time:** 6-8 weeks for MVP with Lovable
+**Estimated Launch Budget:** AED 50,000-75,000 (development, legal, marketing)
+
+Good luck building the future of parking in the UAE! 🇦🇪🚗✨
