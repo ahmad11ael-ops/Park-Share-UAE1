@@ -176,12 +176,20 @@ export async function registerRoutes(
         ...input,
         renterId,
         ownerId: listing.ownerId,
-        status: "confirmed",
+        status: "pending", // Requires owner approval
         paymentStatus: "pending_cash",
         startTime: new Date(input.startTime),
         endTime: new Date(input.endTime),
       });
-      res.status(201).json(booking);
+      
+      // Get owner profile for contact info
+      const ownerProfile = await storage.getProfile(listing.ownerId);
+      
+      res.status(201).json({
+        ...booking,
+        ownerPhone: ownerProfile?.phoneNumber || null,
+        message: "Booking request sent! Please call the owner to confirm your booking."
+      });
     } catch (err) {
       if (err instanceof z.ZodError) {
         return res.status(400).json({ message: err.errors[0].message });
@@ -189,6 +197,57 @@ export async function registerRoutes(
       console.error(err);
       res.status(500).json({ message: "Internal server error" });
     }
+  });
+
+  // Get bookings where user is the owner (for approval)
+  app.get("/api/bookings/owner", isAuthenticated, async (req, res) => {
+    const user = req.user as any;
+    const ownerBookings = await storage.getOwnerBookings(user.claims.sub);
+    res.json(ownerBookings);
+  });
+
+  // Approve or reject a booking (owner only)
+  app.put("/api/bookings/:id/status", isAuthenticated, async (req, res) => {
+    try {
+      const user = req.user as any;
+      const bookingId = Number(req.params.id);
+      const { status } = req.body;
+      
+      if (!["approved", "rejected", "cancelled"].includes(status)) {
+        return res.status(400).json({ message: "Invalid status. Use: approved, rejected, or cancelled" });
+      }
+      
+      // Get booking to verify ownership
+      const booking = await storage.getBooking(bookingId);
+      if (!booking) return res.status(404).json({ message: "Booking not found" });
+      
+      // Only owner can approve/reject
+      if (booking.ownerId !== user.claims.sub) {
+        return res.status(403).json({ message: "Only the parking owner can update booking status" });
+      }
+      
+      const updatedBooking = await storage.updateBookingStatus(bookingId, status);
+      res.json(updatedBooking);
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // Get owner contact info for a listing
+  app.get("/api/listings/:id/owner-contact", isAuthenticated, async (req, res) => {
+    const listingId = Number(req.params.id);
+    const listing = await storage.getListing(listingId);
+    if (!listing) return res.status(404).json({ message: "Listing not found" });
+    
+    const ownerProfile = await storage.getProfile(listing.ownerId);
+    const owner = await db.query.users.findFirst({ where: eq(users.id, listing.ownerId) });
+    
+    res.json({
+      name: owner ? `${owner.firstName || ''} ${owner.lastName || ''}`.trim() || 'Parking Owner' : 'Parking Owner',
+      phone: ownerProfile?.phoneNumber || null,
+      rating: ownerProfile?.rating || "5.00",
+    });
   });
 
   // PROFILES

@@ -1,18 +1,26 @@
-import { ReactNode } from "react";
+import { ReactNode, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Map as MapIcon, Calendar, User, LogOut, PlusCircle, DollarSign } from "lucide-react";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { useLanguage, useTranslation } from "@/lib/i18n";
 
 export function Layout({ children }: { children: ReactNode }) {
   const [location] = useLocation();
   const { user, isAuthenticated, logout } = useAuth();
+  const { t, language } = useTranslation();
+  const { isRTL } = useLanguage();
+
+  useEffect(() => {
+    document.documentElement.dir = isRTL ? 'rtl' : 'ltr';
+  }, [isRTL]);
 
   const navItems = [
-    { href: "/", label: "Explore", icon: MapIcon, testId: "nav-explore" },
-    { href: "/bookings", label: "My Bookings", icon: Calendar, testId: "nav-bookings" },
-    { href: "/pricing", label: "Pricing", icon: DollarSign, testId: "nav-pricing" },
-    { href: "/profile", label: "Profile", icon: User, testId: "nav-profile" },
+    { href: "/", label: t('home'), icon: MapIcon, testId: "nav-explore" },
+    { href: "/bookings", label: t('bookings'), icon: Calendar, testId: "nav-bookings" },
+    { href: "/pricing", label: t('pricing'), icon: DollarSign, testId: "nav-pricing" },
+    { href: "/profile", label: t('profile'), icon: User, testId: "nav-profile" },
   ];
 
   if (!isAuthenticated) {
@@ -50,9 +58,10 @@ export function Layout({ children }: { children: ReactNode }) {
           <Link href="/add-listing">
             <Button data-testid="button-list-spot">
               <PlusCircle className="w-4 h-4 mr-2" />
-              List Spot
+              {t('addListing')}
             </Button>
           </Link>
+          <LanguageSwitcher />
           <Button
             variant="ghost"
             size="icon"

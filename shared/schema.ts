@@ -73,7 +73,7 @@ export const bookings = pgTable("bookings", {
   endTime: timestamp("end_time").notNull(),
   totalPrice: integer("total_price").notNull(), // in AED
   
-  status: text("status").notNull().default("confirmed"), // pending, confirmed, completed, cancelled
+  status: text("status").notNull().default("pending"), // pending, approved, rejected, completed, cancelled
   paymentStatus: text("payment_status").default("pending_cash"), // cash_pending, paid_cash
   
   createdAt: timestamp("created_at").defaultNow(),

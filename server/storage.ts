@@ -23,7 +23,10 @@ export interface IStorage {
 
   // Bookings
   getBookings(userId: string): Promise<(Booking & { listing: Listing | null })[]>;
+  getOwnerBookings(ownerId: string): Promise<(Booking & { listing: Listing | null })[]>;
+  getBooking(id: number): Promise<Booking | undefined>;
   createBooking(booking: FullInsertBooking): Promise<Booking>;
+  updateBookingStatus(id: number, status: string): Promise<Booking | undefined>;
   cancelBooking(id: number): Promise<Booking | undefined>;
 }
 
@@ -108,9 +111,35 @@ export class DatabaseStorage implements IStorage {
     return results;
   }
 
+  async getOwnerBookings(ownerId: string): Promise<(Booking & { listing: Listing | null })[]> {
+    const ownerBookings = await db.select().from(bookings)
+      .where(eq(bookings.ownerId, ownerId))
+      .orderBy(desc(bookings.createdAt));
+    
+    const results = [];
+    for (const booking of ownerBookings) {
+      const listing = await this.getListing(booking.listingId);
+      results.push({ ...booking, listing: listing || null });
+    }
+    return results;
+  }
+
+  async getBooking(id: number): Promise<Booking | undefined> {
+    const [booking] = await db.select().from(bookings).where(eq(bookings.id, id));
+    return booking;
+  }
+
   async createBooking(booking: FullInsertBooking): Promise<Booking> {
     const [newBooking] = await db.insert(bookings).values(booking).returning();
     return newBooking;
+  }
+
+  async updateBookingStatus(id: number, status: string): Promise<Booking | undefined> {
+    const [updated] = await db.update(bookings)
+      .set({ status })
+      .where(eq(bookings.id, id))
+      .returning();
+    return updated;
   }
 
   async cancelBooking(id: number): Promise<Booking | undefined> {

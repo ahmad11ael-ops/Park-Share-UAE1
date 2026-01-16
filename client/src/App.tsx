@@ -13,6 +13,7 @@ import Pricing from "@/pages/Pricing";
 import NotFound from "@/pages/not-found";
 import { Button } from "@/components/ui/button";
 import { Check } from "lucide-react";
+import { LanguageProvider } from "@/lib/i18n";
 
 function SubscriptionSuccess() {
   return (
@@ -55,10 +56,12 @@ function Router() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <Toaster />
-        <Router />
-      </TooltipProvider>
+      <LanguageProvider>
+        <TooltipProvider>
+          <Toaster />
+          <Router />
+        </TooltipProvider>
+      </LanguageProvider>
     </QueryClientProvider>
   );
 }
