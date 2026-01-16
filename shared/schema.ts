@@ -107,19 +107,27 @@ export const reviews = pgTable("reviews", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-// === SCHEMAS ===
+// === SCHEMAS (for API validation) ===
 export const insertProfileSchema = createInsertSchema(profiles).omit({ id: true, userId: true, rating: true, reviewsCount: true });
 export const insertListingSchema = createInsertSchema(parkingListings).omit({ id: true, ownerId: true, createdAt: true });
 export const insertBookingSchema = createInsertSchema(bookings).omit({ id: true, renterId: true, ownerId: true, status: true, paymentStatus: true, createdAt: true });
 export const insertReviewSchema = createInsertSchema(reviews).omit({ id: true, reviewerId: true, createdAt: true });
 
+// === FULL SCHEMAS (for storage layer) ===
+export const fullInsertProfileSchema = createInsertSchema(profiles).omit({ id: true });
+export const fullInsertListingSchema = createInsertSchema(parkingListings).omit({ id: true, createdAt: true });
+export const fullInsertBookingSchema = createInsertSchema(bookings).omit({ id: true, createdAt: true });
+
 // === TYPES ===
 export type Profile = typeof profiles.$inferSelect;
 export type InsertProfile = z.infer<typeof insertProfileSchema>;
+export type FullInsertProfile = z.infer<typeof fullInsertProfileSchema>;
 export type Listing = typeof parkingListings.$inferSelect;
 export type InsertListing = z.infer<typeof insertListingSchema>;
+export type FullInsertListing = z.infer<typeof fullInsertListingSchema>;
 export type Booking = typeof bookings.$inferSelect;
 export type InsertBooking = z.infer<typeof insertBookingSchema>;
+export type FullInsertBooking = z.infer<typeof fullInsertBookingSchema>;
 export type Review = typeof reviews.$inferSelect;
 export type InsertReview = z.infer<typeof insertReviewSchema>;
 

@@ -2,16 +2,24 @@ import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Check, Star, Building2, Crown, ArrowRight } from "lucide-react";
-import { useState } from "react";
+import { Check, Star, Building2, Crown, ArrowRight, Loader2 } from "lucide-react";
+import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { useQuery } from "@tanstack/react-query";
 
-const SUBSCRIPTION_PLANS = [
-  {
-    id: "dubai",
-    name: "Dubai",
-    price: 79,
-    description: "List your parking in Dubai",
+interface StripeProduct {
+  product_id: string;
+  name: string;
+  description: string;
+  metadata: Record<string, string>;
+  price_id: string;
+  unit_amount: number;
+  currency: string;
+  emirate: string;
+}
+
+const PLAN_CONFIG: Record<string, { features: string[]; popular?: boolean; isOperator?: boolean }> = {
+  dubai: {
     features: [
       "1 parking space listing",
       "Visible on map & search",
@@ -20,13 +28,8 @@ const SUBSCRIPTION_PLANS = [
       "Cash payments",
     ],
     popular: true,
-    priceId: "price_dubai_monthly", // Will be replaced with real Stripe price ID
   },
-  {
-    id: "sharjah",
-    name: "Sharjah",
-    price: 59,
-    description: "List your parking in Sharjah",
+  sharjah: {
     features: [
       "1 parking space listing",
       "Visible on map & search",
@@ -34,14 +37,8 @@ const SUBSCRIPTION_PLANS = [
       "In-app messaging",
       "Cash payments",
     ],
-    popular: false,
-    priceId: "price_sharjah_monthly",
   },
-  {
-    id: "abudhabi",
-    name: "Abu Dhabi",
-    price: 69,
-    description: "List your parking in Abu Dhabi",
+  abudhabi: {
     features: [
       "1 parking space listing",
       "Visible on map & search",
@@ -49,14 +46,8 @@ const SUBSCRIPTION_PLANS = [
       "In-app messaging",
       "Cash payments",
     ],
-    popular: false,
-    priceId: "price_abudhabi_monthly",
   },
-  {
-    id: "operator",
-    name: "Operator Plan",
-    price: 499,
-    description: "For parking lot businesses",
+  operator: {
     features: [
       "Unlimited listings in same facility",
       "Verified Operator badge",
@@ -64,34 +55,34 @@ const SUBSCRIPTION_PLANS = [
       "Bulk hourly deals",
       "Analytics dashboard",
     ],
-    popular: false,
     isOperator: true,
-    priceId: "price_operator_monthly",
   },
-];
+};
 
 export default function Pricing() {
-  const { user, isAuthenticated, isLoading } = useAuth();
+  const { user, isAuthenticated, isLoading: authLoading } = useAuth();
   const { toast } = useToast();
   const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
 
-  const handleSubscribe = async (plan: typeof SUBSCRIPTION_PLANS[0]) => {
+  // Fetch products from Stripe
+  const { data: products, isLoading: productsLoading } = useQuery<StripeProduct[]>({
+    queryKey: ['/api/stripe/products'],
+  });
+
+  const handleSubscribe = async (priceId: string, emirate: string) => {
     if (!isAuthenticated) {
       window.location.href = "/api/login";
       return;
     }
 
-    setLoadingPlan(plan.id);
+    setLoadingPlan(emirate);
 
     try {
       const res = await fetch("/api/stripe/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({
-          priceId: plan.priceId,
-          emirate: plan.id,
-        }),
+        body: JSON.stringify({ priceId, emirate }),
       });
 
       if (!res.ok) {
@@ -114,6 +105,24 @@ export default function Pricing() {
     }
   };
 
+  // Build display plans from fetched products
+  const displayPlans = products?.map(product => {
+    const emirate = product.emirate || 'dubai';
+    const config = PLAN_CONFIG[emirate] || PLAN_CONFIG.dubai;
+    return {
+      id: emirate,
+      name: product.name.replace('ParkShare ', ''),
+      price: Math.round((product.unit_amount || 0) / 100),
+      description: product.description || `List your parking in ${emirate}`,
+      priceId: product.price_id,
+      ...config,
+    };
+  }) || [];
+
+  // Sort plans: dubai first, then sharjah, abudhabi, operator
+  const sortOrder = ['dubai', 'sharjah', 'abudhabi', 'operator'];
+  displayPlans.sort((a, b) => sortOrder.indexOf(a.id) - sortOrder.indexOf(b.id));
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-teal-50/30 py-12 px-4">
       <div className="max-w-6xl mx-auto">
@@ -131,9 +140,18 @@ export default function Pricing() {
           </p>
         </div>
 
+        {/* Loading State */}
+        {productsLoading && (
+          <div className="flex justify-center items-center py-20">
+            <Loader2 className="w-8 h-8 animate-spin text-primary" />
+            <span className="ml-2 text-slate-600">Loading plans...</span>
+          </div>
+        )}
+
         {/* Plans Grid */}
+        {!productsLoading && displayPlans.length > 0 && (
         <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
-          {SUBSCRIPTION_PLANS.map((plan) => (
+          {displayPlans.map((plan) => (
             <Card 
               key={plan.id} 
               className={`relative overflow-hidden transition-all duration-300 hover:shadow-xl ${
@@ -186,7 +204,7 @@ export default function Pricing() {
                 <Button 
                   className="w-full"
                   variant={plan.isOperator ? "secondary" : plan.popular ? "default" : "outline"}
-                  onClick={() => handleSubscribe(plan)}
+                  onClick={() => handleSubscribe(plan.priceId, plan.id)}
                   disabled={loadingPlan === plan.id}
                   data-testid={`button-subscribe-${plan.id}`}
                 >
@@ -202,6 +220,14 @@ export default function Pricing() {
             </Card>
           ))}
         </div>
+        )}
+
+        {/* No products available */}
+        {!productsLoading && displayPlans.length === 0 && (
+          <div className="text-center py-12">
+            <p className="text-slate-600">Subscription plans are being set up. Please check back shortly.</p>
+          </div>
+        )}
 
         {/* Additional Info */}
         <div className="text-center text-slate-500 text-sm">

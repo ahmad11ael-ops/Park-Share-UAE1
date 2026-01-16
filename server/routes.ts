@@ -227,25 +227,33 @@ export async function registerRoutes(
     }
   });
 
-  // Get subscription products
+  // Get subscription products from Stripe
   app.get("/api/stripe/products", async (req, res) => {
     try {
-      const result = await db.execute(sql`
-        SELECT 
-          p.id as product_id,
-          p.name,
-          p.description,
-          p.metadata,
-          pr.id as price_id,
-          pr.unit_amount,
-          pr.currency,
-          pr.recurring
-        FROM stripe.products p
-        LEFT JOIN stripe.prices pr ON pr.product = p.id AND pr.active = true
-        WHERE p.active = true
-        ORDER BY pr.unit_amount ASC
-      `);
-      res.json(result.rows);
+      const stripe = await getUncachableStripeClient();
+      
+      // Fetch products with prices
+      const products = await stripe.products.list({ active: true, limit: 10 });
+      const prices = await stripe.prices.list({ active: true, limit: 20 });
+      
+      const result = products.data
+        .filter(p => p.metadata?.plan_id?.startsWith('parkshare_'))
+        .map(product => {
+          const price = prices.data.find(pr => pr.product === product.id);
+          return {
+            product_id: product.id,
+            name: product.name,
+            description: product.description,
+            metadata: product.metadata,
+            price_id: price?.id,
+            unit_amount: price?.unit_amount,
+            currency: price?.currency,
+            emirate: product.metadata?.emirate,
+          };
+        })
+        .filter(p => p.price_id);
+      
+      res.json(result);
     } catch (error) {
       console.error("Error fetching products:", error);
       res.status(500).json({ message: "Failed to fetch products" });

@@ -1,29 +1,29 @@
 import { db } from "./db";
 import {
   parkingListings, bookings, profiles, users, reviews,
-  type Listing, type InsertListing, type UpdateListingRequest,
-  type Booking, type InsertBooking,
-  type Profile, type InsertProfile,
-  type Review, type InsertReview
+  type Listing, type UpdateListingRequest,
+  type Booking,
+  type Profile,
+  type FullInsertProfile, type FullInsertListing, type FullInsertBooking, type InsertProfile
 } from "@shared/schema";
 import { eq, and, gte, lte, like, desc } from "drizzle-orm";
 
 export interface IStorage {
   // Profiles
   getProfile(userId: string): Promise<Profile | undefined>;
-  createProfile(profile: InsertProfile): Promise<Profile>;
+  createProfile(profile: FullInsertProfile): Promise<Profile>;
   updateProfile(userId: string, updates: Partial<InsertProfile>): Promise<Profile>;
 
   // Listings
   getListings(filters?: { city?: string; minPrice?: number; maxPrice?: number; type?: string }): Promise<Listing[]>;
   getListing(id: number): Promise<Listing | undefined>;
-  createListing(listing: InsertListing): Promise<Listing>;
+  createListing(listing: FullInsertListing): Promise<Listing>;
   updateListing(id: number, updates: UpdateListingRequest): Promise<Listing>;
   deleteListing(id: number): Promise<void>;
 
   // Bookings
   getBookings(userId: string): Promise<(Booking & { listing: Listing | null })[]>;
-  createBooking(booking: InsertBooking): Promise<Booking>;
+  createBooking(booking: FullInsertBooking): Promise<Booking>;
   cancelBooking(id: number): Promise<Booking | undefined>;
 }
 
@@ -34,7 +34,7 @@ export class DatabaseStorage implements IStorage {
     return profile;
   }
 
-  async createProfile(profile: InsertProfile): Promise<Profile> {
+  async createProfile(profile: FullInsertProfile): Promise<Profile> {
     const [newProfile] = await db.insert(profiles).values(profile).returning();
     return newProfile;
   }
@@ -49,21 +49,19 @@ export class DatabaseStorage implements IStorage {
 
   // === LISTINGS ===
   async getListings(filters?: { city?: string; minPrice?: number; maxPrice?: number; type?: string }): Promise<Listing[]> {
-    let query = db.select().from(parkingListings).where(eq(parkingListings.isAvailable, true));
+    const conditions = [eq(parkingListings.isAvailable, true)];
 
     if (filters) {
-      const conditions = [];
       if (filters.city) conditions.push(like(parkingListings.city, `%${filters.city}%`));
       if (filters.type) conditions.push(eq(parkingListings.type, filters.type));
       if (filters.minPrice) conditions.push(gte(parkingListings.priceHourly, filters.minPrice));
       if (filters.maxPrice) conditions.push(lte(parkingListings.priceHourly, filters.maxPrice));
-      
-      if (conditions.length > 0) {
-        query = query.where(and(...conditions, eq(parkingListings.isAvailable, true))) as any;
-      }
     }
 
-    return await query.orderBy(desc(parkingListings.createdAt));
+    return await db.select()
+      .from(parkingListings)
+      .where(and(...conditions))
+      .orderBy(desc(parkingListings.createdAt));
   }
 
   async getListing(id: number): Promise<Listing | undefined> {
@@ -71,14 +69,14 @@ export class DatabaseStorage implements IStorage {
     return listing;
   }
 
-  async createListing(listing: InsertListing): Promise<Listing> {
-    const [newListing] = await db.insert(parkingListings).values(listing).returning();
+  async createListing(listing: FullInsertListing): Promise<Listing> {
+    const [newListing] = await db.insert(parkingListings).values(listing as any).returning();
     return newListing;
   }
 
   async updateListing(id: number, updates: UpdateListingRequest): Promise<Listing> {
     const [updated] = await db.update(parkingListings)
-      .set(updates)
+      .set(updates as any)
       .where(eq(parkingListings.id, id))
       .returning();
     return updated;
@@ -110,7 +108,7 @@ export class DatabaseStorage implements IStorage {
     return results;
   }
 
-  async createBooking(booking: InsertBooking): Promise<Booking> {
+  async createBooking(booking: FullInsertBooking): Promise<Booking> {
     const [newBooking] = await db.insert(bookings).values(booking).returning();
     return newBooking;
   }

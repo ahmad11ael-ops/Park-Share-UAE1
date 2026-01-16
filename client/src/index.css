@@ -79,3 +79,19 @@
     scrollbar-width: none;
   }
 }
+
+/* Leaflet map z-index fixes to prevent overlap with navigation */
+.leaflet-control-container {
+  z-index: 30 !important;
+}
+.leaflet-top,
+.leaflet-bottom {
+  z-index: 30 !important;
+}
+.leaflet-pane {
+  z-index: 20 !important;
+}
+.custom-marker,
+.user-location-marker {
+  z-index: 35 !important;
+}

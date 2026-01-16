@@ -187,7 +187,7 @@ export default function Home() {
             </AnimatePresence>
           </div>
         ) : (
-          <div className="h-[calc(100vh-200px)] min-h-[500px] w-full rounded-3xl overflow-hidden shadow-xl border border-slate-200 relative">
+          <div className="h-[calc(100vh-280px)] md:h-[calc(100vh-200px)] min-h-[350px] w-full rounded-3xl overflow-hidden shadow-xl border border-slate-200 relative">
             <ParkingMap 
               listings={sortedListings || []} 
               onMarkerClick={handleMarkerClick}

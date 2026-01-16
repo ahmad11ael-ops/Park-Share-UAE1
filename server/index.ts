@@ -3,7 +3,7 @@ import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
 import { runMigrations } from 'stripe-replit-sync';
-import { getStripeSync } from "./stripeClient";
+import { getStripeSync, getUncachableStripeClient } from "./stripeClient";
 import { WebhookHandlers } from "./webhookHandlers";
 
 const app = express();
@@ -12,6 +12,49 @@ const httpServer = createServer(app);
 declare module "http" {
   interface IncomingMessage {
     rawBody: unknown;
+  }
+}
+
+// Subscription plans configuration
+const SUBSCRIPTION_PLANS = [
+  { id: 'parkshare_dubai', name: 'ParkShare Dubai', price: 7900, emirate: 'dubai' },
+  { id: 'parkshare_sharjah', name: 'ParkShare Sharjah', price: 5900, emirate: 'sharjah' },
+  { id: 'parkshare_abudhabi', name: 'ParkShare Abu Dhabi', price: 6900, emirate: 'abudhabi' },
+  { id: 'parkshare_operator', name: 'ParkShare Operator', price: 49900, emirate: 'operator' },
+];
+
+// Create Stripe products if they don't exist
+async function setupStripeProducts() {
+  try {
+    const stripe = await getUncachableStripeClient();
+    
+    for (const plan of SUBSCRIPTION_PLANS) {
+      // Check if product exists
+      const existingProducts = await stripe.products.search({
+        query: `metadata['plan_id']:'${plan.id}'`,
+      });
+      
+      if (existingProducts.data.length === 0) {
+        console.log(`Creating Stripe product: ${plan.name}`);
+        const product = await stripe.products.create({
+          name: plan.name,
+          description: `Monthly subscription for listing parking in ${plan.emirate === 'operator' ? 'any location (unlimited)' : plan.emirate}`,
+          metadata: { plan_id: plan.id, emirate: plan.emirate },
+        });
+        
+        await stripe.prices.create({
+          product: product.id,
+          unit_amount: plan.price,
+          currency: 'aed',
+          recurring: { interval: 'month' },
+          metadata: { plan_id: plan.id, emirate: plan.emirate },
+        });
+        console.log(`Created product and price for ${plan.name}`);
+      }
+    }
+    console.log('Stripe products setup complete');
+  } catch (error) {
+    console.error('Failed to setup Stripe products:', error);
   }
 }
 
@@ -25,10 +68,7 @@ async function initStripe() {
 
   try {
     console.log('Initializing Stripe schema...');
-    await runMigrations({ 
-      databaseUrl,
-      schema: 'stripe'
-    });
+    await runMigrations({ databaseUrl });
     console.log('Stripe schema ready');
 
     const stripeSync = await getStripeSync();
@@ -54,6 +94,9 @@ async function initStripe() {
     stripeSync.syncBackfill()
       .then(() => console.log('Stripe data synced'))
       .catch((err: any) => console.error('Error syncing Stripe data:', err));
+    
+    // Setup products after sync
+    await setupStripeProducts();
   } catch (error) {
     console.error('Failed to initialize Stripe:', error);
   }
