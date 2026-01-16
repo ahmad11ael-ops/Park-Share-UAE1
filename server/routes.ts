@@ -5,8 +5,9 @@ import { api } from "@shared/routes";
 import { z } from "zod";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { db } from "./db";
-import { parkingListings, users } from "@shared/schema";
-import { eq } from "drizzle-orm";
+import { parkingListings, users, profiles } from "@shared/schema";
+import { eq, sql } from "drizzle-orm";
+import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -211,6 +212,113 @@ export async function registerRoutes(
     const input = api.profiles.update.input.parse(req.body);
     const profile = await storage.updateProfile(user.claims.sub, input);
     res.json(profile);
+  });
+
+  // === STRIPE ROUTES ===
+  
+  // Get Stripe publishable key
+  app.get("/api/stripe/config", async (req, res) => {
+    try {
+      const publishableKey = await getStripePublishableKey();
+      res.json({ publishableKey });
+    } catch (error) {
+      console.error("Error getting Stripe config:", error);
+      res.status(500).json({ message: "Stripe not configured" });
+    }
+  });
+
+  // Get subscription products
+  app.get("/api/stripe/products", async (req, res) => {
+    try {
+      const result = await db.execute(sql`
+        SELECT 
+          p.id as product_id,
+          p.name,
+          p.description,
+          p.metadata,
+          pr.id as price_id,
+          pr.unit_amount,
+          pr.currency,
+          pr.recurring
+        FROM stripe.products p
+        LEFT JOIN stripe.prices pr ON pr.product = p.id AND pr.active = true
+        WHERE p.active = true
+        ORDER BY pr.unit_amount ASC
+      `);
+      res.json(result.rows);
+    } catch (error) {
+      console.error("Error fetching products:", error);
+      res.status(500).json({ message: "Failed to fetch products" });
+    }
+  });
+
+  // Create checkout session for subscription
+  app.post("/api/stripe/checkout", isAuthenticated, async (req, res) => {
+    try {
+      const { priceId, emirate } = req.body;
+      const user = req.user as any;
+      const stripe = await getUncachableStripeClient();
+
+      // Get or create customer
+      let profile = await storage.getProfile(user.claims.sub);
+      let customerId: string;
+
+      if (profile?.stripeCustomerId) {
+        customerId = profile.stripeCustomerId;
+      } else {
+        const customer = await stripe.customers.create({
+          email: user.claims.email,
+          metadata: { userId: user.claims.sub },
+        });
+        customerId = customer.id;
+        
+        // Update profile with customer ID
+        await db.update(profiles)
+          .set({ stripeCustomerId: customerId })
+          .where(eq(profiles.userId, user.claims.sub));
+      }
+
+      const baseUrl = `https://${req.get("host")}`;
+      const session = await stripe.checkout.sessions.create({
+        customer: customerId,
+        payment_method_types: ["card"],
+        line_items: [{ price: priceId, quantity: 1 }],
+        mode: "subscription",
+        success_url: `${baseUrl}/subscription/success?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${baseUrl}/pricing`,
+        metadata: { emirate },
+      });
+
+      res.json({ url: session.url });
+    } catch (error: any) {
+      console.error("Checkout error:", error);
+      res.status(500).json({ message: error.message || "Checkout failed" });
+    }
+  });
+
+  // Customer portal for managing subscription
+  app.post("/api/stripe/portal", isAuthenticated, async (req, res) => {
+    try {
+      const user = req.user as any;
+      const profile = await storage.getProfile(user.claims.sub);
+
+      if (!profile?.stripeCustomerId) {
+        return res.status(400).json({ message: "No subscription found" });
+      }
+
+      const stripe = await getUncachableStripeClient();
+      const baseUrl = `https://${req.get("host")}`;
+      
+      const session = await stripe.billingPortal.sessions.create({
+        customer: profile.stripeCustomerId,
+        return_url: `${baseUrl}/profile`,
+      });
+
+      res.json({ url: session.url });
+    } catch (error: any) {
+      console.error("Portal error:", error);
+      res.status(500).json({ message: error.message || "Portal creation failed" });
+    }
   });
 
   return httpServer;

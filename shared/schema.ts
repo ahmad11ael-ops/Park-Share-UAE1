@@ -15,6 +15,8 @@ export const profiles = pgTable("profiles", {
   isOperator: boolean("is_operator").default(false), // For investment lots
   subscriptionTier: text("subscription_tier").default("free"), // free, basic, premium, operator
   subscriptionExpiry: timestamp("subscription_expiry"),
+  stripeCustomerId: text("stripe_customer_id"),
+  stripeSubscriptionId: text("stripe_subscription_id"),
   rating: decimal("rating", { precision: 3, scale: 2 }).default("5.00"),
   reviewsCount: integer("reviews_count").default(0),
   bio: text("bio"),

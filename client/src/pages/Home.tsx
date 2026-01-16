@@ -1,19 +1,25 @@
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { useListings } from "@/hooks/use-listings";
 import { ParkingCard } from "@/components/ParkingCard";
 import { BookingModal } from "@/components/BookingModal";
+import { ParkingMap } from "@/components/ParkingMap";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Search, Filter, Map as MapIcon, List } from "lucide-react";
-import { ParkingListing } from "@shared/schema";
+import { Button } from "@/components/ui/button";
+import { Search, Filter, Map as MapIcon, List, Navigation } from "lucide-react";
+import type { Listing } from "@shared/schema";
 import { motion, AnimatePresence } from "framer-motion";
 
 export default function Home() {
-  const [view, setView] = useState<"list" | "map">("list");
+  const [view, setView] = useState<"list" | "map">("map");
   const [search, setSearch] = useState("");
-  const [selectedListing, setSelectedListing] = useState<ParkingListing | null>(null);
+  const [selectedListing, setSelectedListing] = useState<Listing | null>(null);
   
   const { data: listings, isLoading } = useListings({ city: search || undefined });
+
+  const handleMarkerClick = useCallback((listing: Listing) => {
+    setSelectedListing(listing);
+  }, []);
 
   return (
     <div className="h-full bg-slate-50 flex flex-col">
@@ -27,32 +33,33 @@ export default function Home() {
               className="pl-10 h-12 bg-slate-50 border-slate-200 focus:bg-white focus:ring-2 focus:ring-primary/20 rounded-xl transition-all"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              data-testid="input-search"
             />
           </div>
           
           <div className="flex items-center gap-2 w-full md:w-auto">
             <div className="flex bg-slate-100 p-1 rounded-lg">
-              <button
+              <Button
+                variant={view === "list" ? "secondary" : "ghost"}
+                size="sm"
                 onClick={() => setView("list")}
-                className={`px-4 py-2 rounded-md text-sm font-medium transition-all flex items-center gap-2 ${
-                  view === "list" ? "bg-white text-primary shadow-sm" : "text-slate-500 hover:text-slate-700"
-                }`}
+                data-testid="button-view-list"
               >
-                <List className="w-4 h-4" /> List
-              </button>
-              <button
+                <List className="w-4 h-4 mr-2" /> List
+              </Button>
+              <Button
+                variant={view === "map" ? "secondary" : "ghost"}
+                size="sm"
                 onClick={() => setView("map")}
-                className={`px-4 py-2 rounded-md text-sm font-medium transition-all flex items-center gap-2 ${
-                  view === "map" ? "bg-white text-primary shadow-sm" : "text-slate-500 hover:text-slate-700"
-                }`}
+                data-testid="button-view-map"
               >
-                <MapIcon className="w-4 h-4" /> Map
-              </button>
+                <MapIcon className="w-4 h-4 mr-2" /> Map
+              </Button>
             </div>
             
-            <button className="h-10 w-10 flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50">
+            <Button variant="outline" size="icon" data-testid="button-filter">
               <Filter className="w-4 h-4" />
-            </button>
+            </Button>
           </div>
         </div>
       </div>
@@ -93,20 +100,42 @@ export default function Home() {
             </AnimatePresence>
           </div>
         ) : (
-          <div className="h-[600px] w-full rounded-3xl overflow-hidden shadow-xl border border-slate-200 bg-slate-100 flex items-center justify-center relative">
-            {/* Placeholder for Map - In a real app, use react-map-gl here */}
-            <div className="absolute inset-0 bg-[url('https://upload.wikimedia.org/wikipedia/commons/e/ec/Dubai_Marina_Skyline.jpg')] bg-cover opacity-20 bg-center" />
-            <div className="z-10 text-center p-8 bg-white/80 backdrop-blur-md rounded-2xl shadow-lg border border-white/50">
-              <MapIcon className="w-12 h-12 text-primary mx-auto mb-4" />
-              <h3 className="text-lg font-bold text-slate-800">Map View Mode</h3>
-              <p className="text-sm text-slate-500 mb-4">Interactive map integration coming soon.</p>
-              <button 
-                onClick={() => setView("list")}
-                className="text-primary font-semibold hover:underline"
+          <div className="h-[calc(100vh-200px)] min-h-[500px] w-full rounded-3xl overflow-hidden shadow-xl border border-slate-200 relative">
+            <ParkingMap 
+              listings={listings || []} 
+              onMarkerClick={handleMarkerClick}
+              selectedListing={selectedListing}
+            />
+            
+            {/* Quick Info Panel for selected listing */}
+            {selectedListing && (
+              <motion.div 
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="absolute bottom-4 left-4 right-4 md:left-auto md:right-4 md:w-80 bg-white rounded-2xl shadow-2xl border border-slate-100 overflow-hidden"
               >
-                Switch to List View
-              </button>
-            </div>
+                <div className="p-4">
+                  <div className="flex justify-between items-start mb-2">
+                    <h3 className="font-bold text-slate-800 line-clamp-1">{selectedListing.title}</h3>
+                    <Badge variant="secondary" className="ml-2 shrink-0">{selectedListing.type}</Badge>
+                  </div>
+                  <p className="text-sm text-slate-500 mb-3 line-clamp-1">{selectedListing.address}</p>
+                  <div className="flex justify-between items-center">
+                    <div>
+                      <span className="text-2xl font-bold text-primary">AED {selectedListing.priceHourly}</span>
+                      <span className="text-slate-400 text-sm">/hour</span>
+                    </div>
+                    <Button 
+                      onClick={() => setSelectedListing(selectedListing)}
+                      data-testid="button-book-now"
+                    >
+                      <Navigation className="w-4 h-4 mr-2" />
+                      Book Now
+                    </Button>
+                  </div>
+                </div>
+              </motion.div>
+            )}
           </div>
         )}
       </div>
