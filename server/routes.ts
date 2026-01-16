@@ -1,16 +1,217 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { api } from "@shared/routes";
+import { z } from "zod";
+import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
+import { db } from "./db";
+import { parkingListings, users } from "@shared/schema";
+import { eq } from "drizzle-orm";
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
+  // Setup Auth FIRST
+  await setupAuth(app);
+  registerAuthRoutes(app);
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+  // === SEED DATA ===
+  async function seed() {
+    const existing = await storage.getListings();
+    if (existing.length === 0) {
+      console.log("Seeding database...");
+      
+      // Create a demo owner if not exists
+      // We need to bypass auth storage for this or use a raw query if we don't have the user object structure handy
+      // But we can use db.insert(users)
+      
+      const demoOwnerId = "demo-user-1";
+      const [user] = await db.insert(users).values({
+        id: demoOwnerId,
+        email: "owner@parkshare.ae",
+        firstName: "Ahmed",
+        lastName: "Al-Mansour",
+        profileImageUrl: "https://ui-avatars.com/api/?name=Ahmed+Al-Mansour&background=0D7377&color=fff"
+      }).onConflictDoNothing().returning();
+
+      // Create profile for demo owner
+      await storage.createProfile({
+        userId: demoOwnerId,
+        phoneNumber: "+971501234567",
+        isOperator: false,
+        subscriptionTier: "premium",
+        rating: "4.8",
+        reviewsCount: 12,
+        bio: "Verified parking owner in Dubai Marina. Fast responder."
+      });
+
+      // Add Listings
+      await storage.createListing({
+        ownerId: demoOwnerId,
+        title: "Prime Covered Parking in Dubai Marina",
+        description: "Secure, covered parking space in Marina Gate 1. Close to tram station. 24/7 access with key card (provided upon arrival).",
+        address: "Marina Gate 1, Dubai Marina",
+        city: "Dubai",
+        latitude: "25.0855",
+        longitude: "55.1435",
+        type: "Covered",
+        size: "Standard",
+        priceHourly: 15,
+        priceDaily: 100,
+        priceMonthly: 1200,
+        features: ["CCTV", "24/7 Access", "Covered", "Security Guard"],
+        photos: [
+          "https://images.unsplash.com/photo-1506521781263-d8422e82f27a?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80",
+          "https://images.unsplash.com/photo-1470224114660-3f6686c562eb?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80"
+        ],
+        isAvailable: true
+      });
+
+      await storage.createListing({
+        ownerId: demoOwnerId,
+        title: "Downtown Dubai - Near Burj Khalifa",
+        description: "Underground parking spot, 5 mins walk to Dubai Mall. Perfect for shoppers or office workers.",
+        address: "Boulevard Plaza, Downtown Dubai",
+        city: "Dubai",
+        latitude: "25.1972",
+        longitude: "55.2744",
+        type: "Basement",
+        size: "Large",
+        priceHourly: 20,
+        priceDaily: 150,
+        priceMonthly: 2500,
+        features: ["Basement", "EV Charging", "Elevator Access"],
+        photos: [
+          "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80"
+        ],
+        isAvailable: true
+      });
+
+      await storage.createListing({
+        ownerId: demoOwnerId,
+        title: "Open Lot Parking - Al Nahda, Sharjah",
+        description: "Spacious open lot parking. Easy entry/exit. Residential area.",
+        address: "Al Nahda St, Sharjah",
+        city: "Sharjah",
+        latitude: "25.2980",
+        longitude: "55.3700",
+        type: "Open-air",
+        size: "Standard",
+        priceHourly: 5,
+        priceDaily: 30,
+        priceMonthly: 400,
+        features: ["Open-air", "Wide Spaces"],
+        photos: [
+          "https://images.unsplash.com/photo-1590674899505-1c5c41951f89?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80"
+        ],
+        isAvailable: true
+      });
+      
+      console.log("Database seeded successfully!");
+    }
+  }
+
+  // Run seed
+  seed().catch(console.error);
+
+  // === API ROUTES ===
+
+  // LISTINGS
+  app.get(api.listings.list.path, async (req, res) => {
+    const filters = req.query as { city?: string; minPrice?: string; maxPrice?: string; type?: string };
+    const listings = await storage.getListings({
+      city: filters.city,
+      type: filters.type,
+      minPrice: filters.minPrice ? Number(filters.minPrice) : undefined,
+      maxPrice: filters.maxPrice ? Number(filters.maxPrice) : undefined,
+    });
+    res.json(listings);
+  });
+
+  app.get(api.listings.get.path, async (req, res) => {
+    const listing = await storage.getListing(Number(req.params.id));
+    if (!listing) return res.status(404).json({ message: "Listing not found" });
+    res.json(listing);
+  });
+
+  app.post(api.listings.create.path, isAuthenticated, async (req, res) => {
+    try {
+      const input = api.listings.create.input.parse(req.body);
+      const user = req.user as any;
+      const userId = user.claims.sub;
+
+      const listing = await storage.createListing({
+        ...input,
+        ownerId: userId,
+      });
+      res.status(201).json(listing);
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({ message: err.errors[0].message });
+      }
+      throw err;
+    }
+  });
+
+  // BOOKINGS
+  app.get(api.bookings.list.path, isAuthenticated, async (req, res) => {
+    const user = req.user as any;
+    const bookings = await storage.getBookings(user.claims.sub);
+    res.json(bookings);
+  });
+
+  app.post(api.bookings.create.path, isAuthenticated, async (req, res) => {
+    try {
+      const input = api.bookings.create.input.parse(req.body);
+      const user = req.user as any;
+      const renterId = user.claims.sub;
+
+      // Get listing to find ownerId
+      const listing = await storage.getListing(input.listingId);
+      if (!listing) return res.status(404).json({ message: "Listing not found" });
+
+      const booking = await storage.createBooking({
+        ...input,
+        renterId,
+        ownerId: listing.ownerId,
+        status: "confirmed",
+        paymentStatus: "pending_cash",
+        startTime: new Date(input.startTime),
+        endTime: new Date(input.endTime),
+      });
+      res.status(201).json(booking);
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({ message: err.errors[0].message });
+      }
+      console.error(err);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // PROFILES
+  app.get(api.profiles.me.path, isAuthenticated, async (req, res) => {
+    const user = req.user as any;
+    let profile = await storage.getProfile(user.claims.sub);
+    
+    if (!profile) {
+      // Create default profile if not exists
+      profile = await storage.createProfile({
+        userId: user.claims.sub,
+        phoneNumber: "",
+        subscriptionTier: "free"
+      });
+    }
+    res.json(profile);
+  });
+
+  app.put(api.profiles.update.path, isAuthenticated, async (req, res) => {
+    const user = req.user as any;
+    const input = api.profiles.update.input.parse(req.body);
+    const profile = await storage.updateProfile(user.claims.sub, input);
+    res.json(profile);
+  });
 
   return httpServer;
 }
