@@ -12,6 +12,7 @@ import AddListing from "@/pages/AddListing";
 import Pricing from "@/pages/Pricing";
 import Login from "@/pages/Login";
 import Register from "@/pages/Register";
+import Terms from "@/pages/Terms";
 import NotFound from "@/pages/not-found";
 import { Button } from "@/components/ui/button";
 import { Check } from "lucide-react";
@@ -43,6 +44,7 @@ function Router() {
         }} />
         <Route path="/login" component={Login} />
         <Route path="/register" component={Register} />
+        <Route path="/terms" component={Terms} />
         <Route path="/bookings" component={Bookings} />
         <Route path="/profile" component={Profile} />
         <Route path="/add-listing" component={AddListing} />

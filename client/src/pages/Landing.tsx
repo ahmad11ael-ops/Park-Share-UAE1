@@ -70,8 +70,8 @@ export default function Landing() {
             />
             <FeatureCard 
               icon={Shield}
-              title={t('secureVerified')}
-              description={t('secureVerifiedDesc')}
+              title={t('easyBooking')}
+              description={t('easyBookingDesc')}
             />
           </div>
         </div>

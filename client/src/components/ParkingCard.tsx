@@ -71,9 +71,9 @@ export function ParkingCard({ listing, onClick, compact = false, distance }: Par
                 {listing.size}
               </Badge>
               {listing.features?.includes("CCTV") && (
-                <Badge variant="outline" className="bg-green-50 border-green-200 text-green-700 font-normal">
+                <Badge variant="outline" className="bg-slate-50 border-slate-200 text-slate-700 font-normal">
                   <Shield className="w-3 h-3 mr-1" />
-                  Secure
+                  CCTV
                 </Badge>
               )}
             </div>

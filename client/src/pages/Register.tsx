@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation, useLanguage } from "@/lib/i18n";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
@@ -14,7 +15,7 @@ import { apiRequest } from "@/lib/queryClient";
 export default function Register() {
   const [, navigate] = useLocation();
   const { toast } = useToast();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const { isRTL } = useLanguage();
   
   const [formData, setFormData] = useState({
@@ -25,6 +26,8 @@ export default function Register() {
     lastName: "",
     phoneNumber: "",
   });
+  
+  const [agreedToTerms, setAgreedToTerms] = useState(false);
 
   const registerMutation = useMutation({
     mutationFn: async (data: typeof formData) => {
@@ -54,6 +57,17 @@ export default function Register() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    
+    if (!agreedToTerms) {
+      toast({
+        title: t('error'),
+        description: language === 'ar' 
+          ? 'يجب الموافقة على الشروط والأحكام للمتابعة'
+          : 'You must agree to the Terms and Conditions to continue',
+        variant: "destructive",
+      });
+      return;
+    }
     
     if (formData.password !== formData.confirmPassword) {
       toast({
@@ -188,6 +202,37 @@ export default function Register() {
                   className={isRTL ? 'pr-10' : 'pl-10'}
                   data-testid="input-confirm-password"
                 />
+              </div>
+            </div>
+            
+            <div className={`flex items-start space-x-2 ${isRTL ? 'flex-row-reverse space-x-reverse' : ''}`}>
+              <Checkbox
+                id="terms"
+                checked={agreedToTerms}
+                onCheckedChange={(checked) => setAgreedToTerms(checked === true)}
+                data-testid="checkbox-terms"
+              />
+              <div className="grid gap-1.5 leading-none">
+                <label
+                  htmlFor="terms"
+                  className="text-sm text-slate-600 cursor-pointer"
+                >
+                  {language === 'ar' ? (
+                    <>
+                      أوافق على{" "}
+                      <Link href="/terms" className="text-primary font-medium underline" target="_blank">
+                        الشروط والأحكام
+                      </Link>
+                    </>
+                  ) : (
+                    <>
+                      I agree to the{" "}
+                      <Link href="/terms" className="text-primary font-medium underline" target="_blank">
+                        Terms and Conditions
+                      </Link>
+                    </>
+                  )}
+                </label>
               </div>
             </div>
           </CardContent>
