@@ -5,7 +5,7 @@ import { api } from "@shared/routes";
 import { z } from "zod";
 import { setupCustomAuth, isAuthenticated } from "./auth";
 import { db } from "./db";
-import { parkingListings, users, profiles } from "@shared/schema";
+import { parkingListings, users, profiles, insertOfferSchema } from "@shared/schema";
 import { eq, sql } from "drizzle-orm";
 import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
 
@@ -502,6 +502,211 @@ export async function registerRoutes(
     } catch (error: any) {
       console.error("Portal error:", error);
       res.status(500).json({ message: error.message || "Portal creation failed" });
+    }
+  });
+
+  // === OPERATOR ROUTES ===
+  
+  // Middleware to check if user is a verified operator
+  const isVerifiedOperator = async (req: any, res: any, next: any) => {
+    const profile = await storage.getProfile(req.session.userId!);
+    if (!profile?.isOperator || profile.subscriptionTier !== 'operator') {
+      return res.status(403).json({ message: "Operator access required" });
+    }
+    if (!profile.operatorVerified) {
+      return res.status(403).json({ message: "Your operator account is pending verification" });
+    }
+    next();
+  };
+
+  // Get operator dashboard stats
+  app.get("/api/operator/stats", isAuthenticated, isVerifiedOperator, async (req, res) => {
+    try {
+      const stats = await storage.getOperatorStats(req.session.userId!);
+      res.json(stats);
+    } catch (error) {
+      console.error("Operator stats error:", error);
+      res.status(500).json({ message: "Failed to fetch stats" });
+    }
+  });
+
+  // Get all operator listings
+  app.get("/api/operator/listings", isAuthenticated, isVerifiedOperator, async (req, res) => {
+    try {
+      const listings = await storage.getOperatorListings(req.session.userId!);
+      res.json(listings);
+    } catch (error) {
+      console.error("Operator listings error:", error);
+      res.status(500).json({ message: "Failed to fetch listings" });
+    }
+  });
+
+  // Get operator's special offers
+  app.get("/api/operator/offers", isAuthenticated, isVerifiedOperator, async (req, res) => {
+    try {
+      const offers = await storage.getOffers(req.session.userId!);
+      res.json(offers);
+    } catch (error) {
+      console.error("Operator offers error:", error);
+      res.status(500).json({ message: "Failed to fetch offers" });
+    }
+  });
+
+  // Base Zod schema for offer fields (without refine, so partial() works)
+  const offerBaseSchema = insertOfferSchema.extend({
+    title: z.string().min(3).max(100),
+    description: z.string().min(10).max(500),
+    discountType: z.enum(['percentage', 'fixed_amount']),
+    discountValue: z.number().int().positive().max(100),
+    maxUsage: z.number().int().positive().optional().nullable(),
+    validFrom: z.coerce.date(),
+    validUntil: z.coerce.date(),
+  });
+
+  // Full validation schema with date refinement (for create)
+  const offerValidationSchema = offerBaseSchema.refine(data => data.validUntil > data.validFrom, {
+    message: "End date must be after start date"
+  });
+
+  // Schema for partial update (from base schema, so .partial() works)
+  const offerUpdateSchema = offerBaseSchema.partial();
+
+  // Create a new special offer
+  app.post("/api/operator/offers", isAuthenticated, isVerifiedOperator, async (req, res) => {
+    try {
+      const validation = offerValidationSchema.safeParse(req.body);
+      
+      if (!validation.success) {
+        return res.status(400).json({ message: "Validation error", errors: validation.error.format() });
+      }
+      
+      const data = validation.data;
+      
+      const offer = await storage.createOffer({
+        operatorId: req.session.userId!,
+        title: data.title,
+        titleAr: data.titleAr,
+        description: data.description,
+        descriptionAr: data.descriptionAr,
+        discountType: data.discountType,
+        discountValue: data.discountValue,
+        listingId: data.listingId || null,
+        minDuration: data.minDuration,
+        maxUsage: data.maxUsage,
+        validFrom: data.validFrom,
+        validUntil: data.validUntil,
+        isActive: true,
+      });
+      
+      res.status(201).json(offer);
+    } catch (error) {
+      console.error("Create offer error:", error);
+      res.status(500).json({ message: "Failed to create offer" });
+    }
+  });
+
+  // Update a special offer
+  app.put("/api/operator/offers/:id", isAuthenticated, isVerifiedOperator, async (req, res) => {
+    try {
+      const offerId = Number(req.params.id);
+      const offer = await storage.getOffer(offerId);
+      
+      if (!offer) {
+        return res.status(404).json({ message: "Offer not found" });
+      }
+      
+      if (offer.operatorId !== req.session.userId) {
+        return res.status(403).json({ message: "You can only update your own offers" });
+      }
+      
+      // Validate the update data
+      const validation = offerUpdateSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ message: "Validation error", errors: validation.error.format() });
+      }
+      
+      const updated = await storage.updateOffer(offerId, validation.data);
+      res.json(updated);
+    } catch (error) {
+      console.error("Update offer error:", error);
+      res.status(500).json({ message: "Failed to update offer" });
+    }
+  });
+
+  // Delete a special offer
+  app.delete("/api/operator/offers/:id", isAuthenticated, isVerifiedOperator, async (req, res) => {
+    try {
+      const offerId = Number(req.params.id);
+      const offer = await storage.getOffer(offerId);
+      
+      if (!offer) {
+        return res.status(404).json({ message: "Offer not found" });
+      }
+      
+      if (offer.operatorId !== req.session.userId) {
+        return res.status(403).json({ message: "You can only delete your own offers" });
+      }
+      
+      await storage.deleteOffer(offerId);
+      res.json({ message: "Offer deleted successfully" });
+    } catch (error) {
+      console.error("Delete offer error:", error);
+      res.status(500).json({ message: "Failed to delete offer" });
+    }
+  });
+
+  // Get active offers for a listing (public)
+  app.get("/api/offers/active", async (req, res) => {
+    try {
+      const listingId = req.query.listingId ? Number(req.query.listingId) : undefined;
+      const offers = await storage.getActiveOffers(listingId);
+      res.json(offers);
+    } catch (error) {
+      console.error("Active offers error:", error);
+      res.status(500).json({ message: "Failed to fetch offers" });
+    }
+  });
+
+  // Zod schema for operator application validation
+  const operatorApplicationSchema = z.object({
+    businessName: z.string().min(3).max(100),
+    tradeLicense: z.string().min(5).max(50),
+  });
+
+  // Apply to become an operator (pending verification - no access until approved)
+  app.post("/api/operator/apply", isAuthenticated, async (req, res) => {
+    try {
+      const validation = operatorApplicationSchema.safeParse(req.body);
+      
+      if (!validation.success) {
+        return res.status(400).json({ message: "Validation error", errors: validation.error.format() });
+      }
+      
+      const { businessName, tradeLicense } = validation.data;
+      const userId = req.session.userId!;
+      
+      // Check if user already has a pending or verified operator status
+      const existingProfile = await storage.getProfile(userId);
+      if (existingProfile?.isOperator && existingProfile?.operatorVerified) {
+        return res.status(400).json({ message: "You are already a verified operator" });
+      }
+      
+      // Update profile with operator application info
+      // isOperator stays false until admin verifies (prevents privilege escalation)
+      await storage.updateProfile(userId, { 
+        isOperator: false, // Stays false until admin approves
+        operatorVerified: false,
+        businessName,
+        tradeLicense
+      });
+      
+      res.json({ 
+        message: "Application submitted. Your account will be verified within 24-48 hours.",
+        status: "pending_verification"
+      });
+    } catch (error) {
+      console.error("Operator application error:", error);
+      res.status(500).json({ message: "Failed to submit application" });
     }
   });
 

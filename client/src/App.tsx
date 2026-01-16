@@ -13,6 +13,7 @@ import Pricing from "@/pages/Pricing";
 import Login from "@/pages/Login";
 import Register from "@/pages/Register";
 import Terms from "@/pages/Terms";
+import OperatorDashboard from "@/pages/OperatorDashboard";
 import NotFound from "@/pages/not-found";
 import { Button } from "@/components/ui/button";
 import { Check, Loader2 } from "lucide-react";
@@ -112,6 +113,7 @@ function Router() {
         <Route path="/profile" component={Profile} />
         <Route path="/add-listing" component={AddListing} />
         <Route path="/pricing" component={Pricing} />
+        <Route path="/operator" component={OperatorDashboard} />
         <Route path="/subscription/success" component={SubscriptionSuccess} />
         <Route component={NotFound} />
       </Switch>

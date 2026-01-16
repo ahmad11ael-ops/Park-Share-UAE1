@@ -11,8 +11,11 @@ export const profiles = pgTable("profiles", {
   id: serial("id").primaryKey(),
   userId: text("user_id").notNull().references(() => users.id),
   phoneNumber: text("phone_number"),
-  isOperator: boolean("is_operator").default(false), // For investment lots
-  subscriptionTier: text("subscription_tier").default("free"), // free, basic, premium, operator
+  isOperator: boolean("is_operator").default(false), // For licensed parking facilities
+  operatorVerified: boolean("operator_verified").default(false), // Verified by admin
+  businessName: text("business_name"), // For operators: company name
+  tradeLicense: text("trade_license"), // Municipality trade license number
+  subscriptionTier: text("subscription_tier").default("free"), // free, dubai, sharjah, abudhabi, operator
   subscriptionExpiry: timestamp("subscription_expiry"),
   stripeCustomerId: text("stripe_customer_id"),
   stripeSubscriptionId: text("stripe_subscription_id"),
@@ -106,11 +109,48 @@ export const reviews = pgTable("reviews", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// === SPECIAL OFFERS (For Operators Only) ===
+export const specialOffers = pgTable("special_offers", {
+  id: serial("id").primaryKey(),
+  operatorId: text("operator_id").notNull().references(() => users.id),
+  listingId: integer("listing_id").references(() => parkingListings.id), // Optional: specific listing or all
+  
+  title: text("title").notNull(), // e.g., "Weekend Special"
+  titleAr: text("title_ar"), // Arabic title
+  description: text("description").notNull(),
+  descriptionAr: text("description_ar"), // Arabic description
+  
+  discountType: text("discount_type").notNull(), // percentage, fixed_amount
+  discountValue: integer("discount_value").notNull(), // e.g., 20 for 20% or 50 for 50 AED off
+  
+  minDuration: text("min_duration"), // hourly, daily, monthly - minimum booking duration
+  maxUsage: integer("max_usage"), // Maximum number of times offer can be used
+  currentUsage: integer("current_usage").default(0),
+  
+  validFrom: timestamp("valid_from").notNull(),
+  validUntil: timestamp("valid_until").notNull(),
+  
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const specialOffersRelations = relations(specialOffers, ({ one }) => ({
+  operator: one(users, {
+    fields: [specialOffers.operatorId],
+    references: [users.id],
+  }),
+  listing: one(parkingListings, {
+    fields: [specialOffers.listingId],
+    references: [parkingListings.id],
+  }),
+}));
+
 // === SCHEMAS (for API validation) ===
 export const insertProfileSchema = createInsertSchema(profiles).omit({ id: true, userId: true, rating: true, reviewsCount: true });
 export const insertListingSchema = createInsertSchema(parkingListings).omit({ id: true, ownerId: true, createdAt: true });
 export const insertBookingSchema = createInsertSchema(bookings).omit({ id: true, renterId: true, ownerId: true, status: true, paymentStatus: true, createdAt: true });
 export const insertReviewSchema = createInsertSchema(reviews).omit({ id: true, reviewerId: true, createdAt: true });
+export const insertOfferSchema = createInsertSchema(specialOffers).omit({ id: true, operatorId: true, currentUsage: true, createdAt: true });
 
 // === FULL SCHEMAS (for storage layer) ===
 export const fullInsertProfileSchema = createInsertSchema(profiles).omit({ id: true });
@@ -129,6 +169,8 @@ export type InsertBooking = z.infer<typeof insertBookingSchema>;
 export type FullInsertBooking = z.infer<typeof fullInsertBookingSchema>;
 export type Review = typeof reviews.$inferSelect;
 export type InsertReview = z.infer<typeof insertReviewSchema>;
+export type SpecialOffer = typeof specialOffers.$inferSelect;
+export type InsertOffer = z.infer<typeof insertOfferSchema>;
 
 export type CreateListingRequest = InsertListing;
 export type UpdateListingRequest = Partial<InsertListing>;

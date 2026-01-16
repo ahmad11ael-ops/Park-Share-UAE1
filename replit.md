@@ -164,6 +164,25 @@ Then scan the QR code with Expo Go app on your device.
 - `/add-listing` - Create new parking listing
 - `/subscription/success` - Subscription confirmation page
 
+### Operator Dashboard (NEW)
+- **For Licensed Operators Only**: Municipality-approved parking facility managers
+- **Subscription**: AED 499/month for unlimited listings
+- **Features**:
+  - Stats overview (total listings, active bookings, monthly revenue)
+  - Listings management (all operator's parking spaces)
+  - Special offers CRUD (promotions, discounts for specific listings or all)
+  - Revenue analytics (coming soon)
+- **Verification Workflow**: Operators must apply with trade license, admin verifies before access
+- **Security**:
+  - `isVerifiedOperator` middleware requires both isOperator=true AND operatorVerified=true
+  - Zod validation on all offer endpoints
+  - No privilege escalation via /api/operator/apply (stays isOperator=false until admin approves)
+- **API Endpoints**:
+  - `/api/operator/stats` - Dashboard statistics
+  - `/api/operator/listings` - Operator's listings
+  - `/api/operator/offers` - Special offers CRUD
+  - `/api/operator/apply` - Submit operator application
+
 ### Demo Data
 - 3 sample listings in Dubai Marina, Downtown Dubai, and Sharjah
 - Uses Unsplash images for parking photos

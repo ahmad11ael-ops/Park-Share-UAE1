@@ -1,12 +1,13 @@
 import { db } from "./db";
 import {
-  parkingListings, bookings, profiles, users, reviews,
+  parkingListings, bookings, profiles, users, reviews, specialOffers,
   type Listing, type UpdateListingRequest,
   type Booking,
   type Profile,
+  type SpecialOffer, type InsertOffer,
   type FullInsertProfile, type FullInsertListing, type FullInsertBooking, type InsertProfile
 } from "@shared/schema";
-import { eq, and, gte, lte, like, desc, or } from "drizzle-orm";
+import { eq, and, gte, lte, like, desc, or, sql } from "drizzle-orm";
 
 export interface IStorage {
   // Profiles
@@ -28,6 +29,18 @@ export interface IStorage {
   createBooking(booking: FullInsertBooking): Promise<Booking>;
   updateBookingStatus(id: number, status: string): Promise<Booking | undefined>;
   cancelBooking(id: number): Promise<Booking | undefined>;
+
+  // Operator Features
+  getOperatorListings(operatorId: string): Promise<Listing[]>;
+  getOperatorStats(operatorId: string): Promise<{ totalListings: number; totalBookings: number; pendingBookings: number; revenue: number }>;
+  
+  // Special Offers
+  getOffers(operatorId: string): Promise<SpecialOffer[]>;
+  getOffer(id: number): Promise<SpecialOffer | undefined>;
+  createOffer(offer: InsertOffer & { operatorId: string }): Promise<SpecialOffer>;
+  updateOffer(id: number, updates: Partial<InsertOffer>): Promise<SpecialOffer | undefined>;
+  deleteOffer(id: number): Promise<void>;
+  getActiveOffers(listingId?: number): Promise<SpecialOffer[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -148,6 +161,75 @@ export class DatabaseStorage implements IStorage {
       .where(eq(bookings.id, id))
       .returning();
     return cancelled;
+  }
+
+  // === OPERATOR FEATURES ===
+  async getOperatorListings(operatorId: string): Promise<Listing[]> {
+    return await db.select()
+      .from(parkingListings)
+      .where(eq(parkingListings.ownerId, operatorId))
+      .orderBy(desc(parkingListings.createdAt));
+  }
+
+  async getOperatorStats(operatorId: string): Promise<{ totalListings: number; totalBookings: number; pendingBookings: number; revenue: number }> {
+    const listings = await db.select().from(parkingListings).where(eq(parkingListings.ownerId, operatorId));
+    const allBookings = await db.select().from(bookings).where(eq(bookings.ownerId, operatorId));
+    
+    const totalListings = listings.length;
+    const totalBookings = allBookings.length;
+    const pendingBookings = allBookings.filter(b => b.status === 'pending').length;
+    const revenue = allBookings
+      .filter(b => b.status === 'approved' || b.status === 'completed')
+      .reduce((sum, b) => sum + (b.totalPrice || 0), 0);
+    
+    return { totalListings, totalBookings, pendingBookings, revenue };
+  }
+
+  // === SPECIAL OFFERS ===
+  async getOffers(operatorId: string): Promise<SpecialOffer[]> {
+    return await db.select()
+      .from(specialOffers)
+      .where(eq(specialOffers.operatorId, operatorId))
+      .orderBy(desc(specialOffers.createdAt));
+  }
+
+  async getOffer(id: number): Promise<SpecialOffer | undefined> {
+    const [offer] = await db.select().from(specialOffers).where(eq(specialOffers.id, id));
+    return offer;
+  }
+
+  async createOffer(offer: InsertOffer & { operatorId: string }): Promise<SpecialOffer> {
+    const [newOffer] = await db.insert(specialOffers).values(offer as any).returning();
+    return newOffer;
+  }
+
+  async updateOffer(id: number, updates: Partial<InsertOffer>): Promise<SpecialOffer | undefined> {
+    const [updated] = await db.update(specialOffers)
+      .set(updates as any)
+      .where(eq(specialOffers.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteOffer(id: number): Promise<void> {
+    await db.delete(specialOffers).where(eq(specialOffers.id, id));
+  }
+
+  async getActiveOffers(listingId?: number): Promise<SpecialOffer[]> {
+    const now = new Date();
+    const conditions = [
+      eq(specialOffers.isActive, true),
+      lte(specialOffers.validFrom, now),
+      gte(specialOffers.validUntil, now)
+    ];
+    
+    if (listingId) {
+      conditions.push(eq(specialOffers.listingId, listingId));
+    }
+    
+    return await db.select()
+      .from(specialOffers)
+      .where(and(...conditions));
   }
 }
 
