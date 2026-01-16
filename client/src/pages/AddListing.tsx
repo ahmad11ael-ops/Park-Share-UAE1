@@ -5,13 +5,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Loader2, MapPin, DollarSign, UploadCloud } from "lucide-react";
+import { Loader2, MapPin } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useTranslation, useLanguage } from "@/lib/i18n";
 
 export default function AddListing() {
   const [, setLocation] = useLocation();
   const { mutate: createListing, isPending } = useCreateListing();
   const { toast } = useToast();
+  const { t, language } = useTranslation();
+  const { isRTL } = useLanguage();
 
   const [form, setForm] = useState({
     title: "",
@@ -28,40 +31,48 @@ export default function AddListing() {
     createListing({
       ...form,
       priceHourly: Number(form.priceHourly),
-      latitude: "25.2048", // Placeholder lat/long
+      latitude: "25.2048",
       longitude: "55.2708",
       features: ["24/7 Access", "CCTV"],
-      photos: ["https://images.unsplash.com/photo-1590674899505-1c5c4195e969?w=800&auto=format&fit=crop&q=60"], // Placeholder
+      photos: ["https://images.unsplash.com/photo-1590674899505-1c5c4195e969?w=800&auto=format&fit=crop&q=60"],
       priceDaily: 0,
       priceMonthly: 0,
       isAvailable: true
     }, {
       onSuccess: () => {
-        toast({ title: "Success!", description: "Your parking spot is now live." });
+        toast({ title: t('listingSuccess'), description: t('listingSuccessDesc') });
         setLocation("/");
       },
     });
   };
 
+  const typeOptions = language === 'ar' 
+    ? [{ value: "Covered", label: t('covered') }, { value: "Open-air", label: t('openAir') }, { value: "Basement", label: t('basement') }]
+    : [{ value: "Covered", label: "Covered" }, { value: "Open-air", label: "Open-air" }, { value: "Basement", label: "Basement" }];
+
+  const sizeOptions = language === 'ar'
+    ? [{ value: "Compact", label: t('compact') }, { value: "Standard", label: t('standard') }, { value: "Large / SUV", label: t('largeSuv') }]
+    : [{ value: "Compact", label: "Compact" }, { value: "Standard", label: "Standard" }, { value: "Large / SUV", label: "Large / SUV" }];
+
   return (
-    <div className="max-w-2xl mx-auto px-4 py-8 pb-24">
+    <div className={`max-w-2xl mx-auto px-4 py-8 pb-24 ${isRTL ? 'rtl' : 'ltr'}`}>
       <div className="mb-8">
-        <h1 className="text-3xl font-display font-bold text-primary">List Your Space</h1>
-        <p className="text-slate-500">Earn extra income by renting out your parking spot.</p>
+        <h1 className="text-3xl font-display font-bold text-primary">{t('listYourSpaceTitle')}</h1>
+        <p className="text-slate-500">{t('listYourSpaceSubtitle')}</p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-8 bg-white p-8 rounded-3xl border border-slate-100 shadow-sm">
         
         {/* Basic Info */}
         <section className="space-y-4">
-          <h3 className="text-lg font-bold text-slate-800 border-b pb-2">Details</h3>
+          <h3 className="text-lg font-bold text-slate-800 border-b pb-2">{t('details')}</h3>
           
           <div className="space-y-2">
-            <Label>Listing Title</Label>
+            <Label>{t('listingTitle')}</Label>
             <Input 
               value={form.title}
               onChange={e => setForm(p => ({ ...p, title: e.target.value }))}
-              placeholder="e.g. Covered Parking in Marina Tower"
+              placeholder={t('listingTitlePlaceholder')}
               className="bg-slate-50 border-slate-200 rounded-xl"
               required
             />
@@ -69,27 +80,27 @@ export default function AddListing() {
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label>Type</Label>
+              <Label>{t('type')}</Label>
               <select 
                 className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 text-sm"
                 value={form.type}
                 onChange={e => setForm(p => ({ ...p, type: e.target.value }))}
               >
-                <option>Covered</option>
-                <option>Open-air</option>
-                <option>Basement</option>
+                {typeOptions.map(opt => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
               </select>
             </div>
             <div className="space-y-2">
-              <Label>Size</Label>
+              <Label>{t('size')}</Label>
               <select 
                 className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 text-sm"
                 value={form.size}
                 onChange={e => setForm(p => ({ ...p, size: e.target.value }))}
               >
-                <option>Compact</option>
-                <option>Standard</option>
-                <option>Large / SUV</option>
+                {sizeOptions.map(opt => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
               </select>
             </div>
           </div>
@@ -97,22 +108,22 @@ export default function AddListing() {
 
         {/* Location */}
         <section className="space-y-4">
-          <h3 className="text-lg font-bold text-slate-800 border-b pb-2">Location</h3>
+          <h3 className="text-lg font-bold text-slate-800 border-b pb-2">{t('location')}</h3>
           <div className="space-y-2">
-            <Label>Address</Label>
+            <Label>{t('address')}</Label>
             <div className="relative">
-              <MapPin className="absolute left-3 top-2.5 w-5 h-5 text-slate-400" />
+              <MapPin className={`absolute ${isRTL ? 'right-3' : 'left-3'} top-2.5 w-5 h-5 text-slate-400`} />
               <Input 
                 value={form.address}
                 onChange={e => setForm(p => ({ ...p, address: e.target.value }))}
-                placeholder="Building Name, Street"
-                className="pl-10 bg-slate-50 border-slate-200 rounded-xl"
+                placeholder={t('addressPlaceholder')}
+                className={`${isRTL ? 'pr-10' : 'pl-10'} bg-slate-50 border-slate-200 rounded-xl`}
                 required
               />
             </div>
           </div>
           <div className="space-y-2">
-            <Label>City</Label>
+            <Label>{t('city')}</Label>
             <Input 
               value={form.city}
               onChange={e => setForm(p => ({ ...p, city: e.target.value }))}
@@ -124,32 +135,32 @@ export default function AddListing() {
 
         {/* Pricing */}
         <section className="space-y-4">
-          <h3 className="text-lg font-bold text-slate-800 border-b pb-2">Pricing</h3>
+          <h3 className="text-lg font-bold text-slate-800 border-b pb-2">{t('pricingSection')}</h3>
           <div className="space-y-2">
-            <Label>Hourly Rate (AED)</Label>
+            <Label>{t('hourlyRate')}</Label>
             <div className="relative">
-              <span className="absolute left-3 top-2.5 font-bold text-slate-400 text-sm">AED</span>
+              <span className={`absolute ${isRTL ? 'right-3' : 'left-3'} top-2.5 font-bold text-slate-400 text-sm`}>{t('aed')}</span>
               <Input 
                 type="number"
                 value={form.priceHourly}
                 onChange={e => setForm(p => ({ ...p, priceHourly: e.target.value }))}
                 placeholder="10"
-                className="pl-12 bg-slate-50 border-slate-200 rounded-xl"
+                className={`${isRTL ? 'pr-12' : 'pl-12'} bg-slate-50 border-slate-200 rounded-xl`}
                 required
               />
             </div>
-            <p className="text-xs text-slate-400">Suggested price: 10-25 AED/hr for this area.</p>
+            <p className="text-xs text-slate-400">{t('suggestedPrice')}</p>
           </div>
         </section>
         
         {/* Description */}
         <div className="space-y-2">
-            <Label>Description</Label>
+            <Label>{t('description')}</Label>
             <Textarea 
               value={form.description}
               onChange={e => setForm(p => ({ ...p, description: e.target.value }))}
               className="bg-slate-50 border-slate-200 rounded-xl min-h-[100px]"
-              placeholder="Access instructions, special features..."
+              placeholder={t('descriptionPlaceholder')}
               required
             />
         </div>
@@ -159,7 +170,7 @@ export default function AddListing() {
           disabled={isPending}
           className="w-full h-14 text-lg font-bold rounded-xl bg-primary shadow-xl shadow-primary/20 hover:bg-primary/90"
         >
-          {isPending ? "Creating Listing..." : "Publish Listing"}
+          {isPending ? t('loading') : t('publishListing')}
         </Button>
       </form>
     </div>

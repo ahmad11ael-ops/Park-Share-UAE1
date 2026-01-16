@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback } from "react";
 import { useListings } from "@/hooks/use-listings";
 import { useAuth } from "@/hooks/use-auth";
 import { ParkingCard } from "@/components/ParkingCard";
@@ -11,8 +11,8 @@ import { Search, Filter, Map as MapIcon, List, Navigation, Locate, X } from "luc
 import type { Listing } from "@shared/schema";
 import { motion, AnimatePresence } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
+import { useTranslation, useLanguage } from "@/lib/i18n";
 
-// Calculate distance between two coordinates in km
 function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const R = 6371;
   const dLat = (lat2 - lat1) * Math.PI / 180;
@@ -27,6 +27,8 @@ function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: numbe
 export default function Home() {
   const { isAuthenticated } = useAuth();
   const { toast } = useToast();
+  const { t } = useTranslation();
+  const { isRTL } = useLanguage();
   const [view, setView] = useState<"list" | "map">("map");
   const [search, setSearch] = useState("");
   const [selectedListing, setSelectedListing] = useState<Listing | null>(null);
@@ -35,7 +37,6 @@ export default function Home() {
   
   const { data: listings, isLoading } = useListings({ city: search || undefined });
 
-  // Sort listings by distance if user location is available
   const sortedListings = listings && userLocation 
     ? [...listings].sort((a, b) => {
         const distA = calculateDistance(userLocation.lat, userLocation.lng, parseFloat(a.latitude), parseFloat(a.longitude));
@@ -51,8 +52,8 @@ export default function Home() {
   const findNearMe = useCallback(() => {
     if (!navigator.geolocation) {
       toast({
-        title: "Location not supported",
-        description: "Your browser doesn't support location services.",
+        title: t('locationNotSupported'),
+        description: t('locationNotSupportedDesc'),
         variant: "destructive"
       });
       return;
@@ -67,23 +68,22 @@ export default function Home() {
         });
         setIsLocating(false);
         toast({
-          title: "Location found",
-          description: "Showing parking spots nearest to you.",
+          title: t('locationFound'),
+          description: t('showingNearest'),
         });
       },
       (error) => {
         setIsLocating(false);
         toast({
-          title: "Couldn't get location",
-          description: "Please enable location access in your browser settings.",
+          title: t('couldntGetLocation'),
+          description: t('enableLocationAccess'),
           variant: "destructive"
         });
       },
       { enableHighAccuracy: true, timeout: 10000 }
     );
-  }, [toast]);
+  }, [toast, t]);
 
-  // Don't render if not authenticated
   if (!isAuthenticated) {
     return null;
   }
@@ -92,19 +92,19 @@ export default function Home() {
     <div className="h-full bg-slate-50 flex flex-col">
       {/* Search Header */}
       <div className="sticky top-16 md:top-0 z-40 bg-white/80 backdrop-blur-md border-b px-4 py-4 md:px-8 md:py-6">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row gap-4 justify-between items-center">
+        <div className={`max-w-7xl mx-auto flex flex-col md:flex-row gap-4 justify-between items-center ${isRTL ? 'md:flex-row-reverse' : ''}`}>
           <div className="relative w-full md:w-96 group">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-primary transition-colors" />
+            <Search className={`absolute ${isRTL ? 'right-3' : 'left-3'} top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-primary transition-colors`} />
             <Input 
-              placeholder="Search by city (e.g. Dubai, Marina)..." 
-              className="pl-10 h-12 bg-slate-50 border-slate-200 focus:bg-white focus:ring-2 focus:ring-primary/20 rounded-xl transition-all"
+              placeholder={t('searchPlaceholder')} 
+              className={`${isRTL ? 'pr-10' : 'pl-10'} h-12 bg-slate-50 border-slate-200 focus:bg-white focus:ring-2 focus:ring-primary/20 rounded-xl transition-all`}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               data-testid="input-search"
             />
           </div>
           
-          <div className="flex items-center gap-2 w-full md:w-auto">
+          <div className={`flex items-center gap-2 w-full md:w-auto ${isRTL ? 'flex-row-reverse' : ''}`}>
             <Button
               variant={userLocation ? "default" : "outline"}
               size="sm"
@@ -113,11 +113,11 @@ export default function Home() {
               data-testid="button-near-me"
             >
               {isLocating ? (
-                <>Loading...</>
+                <>{t('loading')}</>
               ) : userLocation ? (
-                <><X className="w-4 h-4 mr-2" /> Clear Location</>
+                <><X className="w-4 h-4 mx-2" /> {t('clearLocation')}</>
               ) : (
-                <><Locate className="w-4 h-4 mr-2" /> Near Me</>
+                <><Locate className="w-4 h-4 mx-2" /> {t('nearMe')}</>
               )}
             </Button>
             
@@ -128,7 +128,7 @@ export default function Home() {
                 onClick={() => setView("list")}
                 data-testid="button-view-list"
               >
-                <List className="w-4 h-4 mr-2" /> List
+                <List className="w-4 h-4 mx-2" /> {t('list')}
               </Button>
               <Button
                 variant={view === "map" ? "secondary" : "ghost"}
@@ -136,7 +136,7 @@ export default function Home() {
                 onClick={() => setView("map")}
                 data-testid="button-view-map"
               >
-                <MapIcon className="w-4 h-4 mr-2" /> Map
+                <MapIcon className="w-4 h-4 mx-2" /> {t('map')}
               </Button>
             </div>
             
@@ -160,8 +160,8 @@ export default function Home() {
             <div className="w-24 h-24 bg-slate-100 rounded-full flex items-center justify-center mb-6">
               <MapIcon className="w-10 h-10 text-slate-400" />
             </div>
-            <h3 className="text-xl font-bold text-slate-700 mb-2">No spots found</h3>
-            <p className="text-slate-500 max-w-sm">Try adjusting your search to find available parking spaces.</p>
+            <h3 className="text-xl font-bold text-slate-700 mb-2">{t('noSpotsFound')}</h3>
+            <p className="text-slate-500 max-w-sm">{t('noSpotsFoundDesc')}</p>
           </div>
         ) : view === "list" ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 pb-20">
@@ -195,30 +195,29 @@ export default function Home() {
               userLocation={userLocation}
             />
             
-            {/* Quick Info Panel for selected listing */}
             {selectedListing && (
               <motion.div 
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="absolute bottom-4 left-4 right-4 md:left-auto md:right-4 md:w-80 bg-white rounded-2xl shadow-2xl border border-slate-100 overflow-hidden"
+                className={`absolute bottom-4 ${isRTL ? 'right-4 left-4 md:left-auto md:right-4' : 'left-4 right-4 md:right-4 md:left-auto'} md:w-80 bg-white rounded-2xl shadow-2xl border border-slate-100 overflow-hidden`}
               >
                 <div className="p-4">
                   <div className="flex justify-between items-start mb-2">
                     <h3 className="font-bold text-slate-800 line-clamp-1">{selectedListing.title}</h3>
-                    <Badge variant="secondary" className="ml-2 shrink-0">{selectedListing.type}</Badge>
+                    <Badge variant="secondary" className={`${isRTL ? 'mr-2' : 'ml-2'} shrink-0`}>{selectedListing.type}</Badge>
                   </div>
                   <p className="text-sm text-slate-500 mb-3 line-clamp-1">{selectedListing.address}</p>
                   <div className="flex justify-between items-center">
                     <div>
-                      <span className="text-2xl font-bold text-primary">AED {selectedListing.priceHourly}</span>
-                      <span className="text-slate-400 text-sm">/hour</span>
+                      <span className="text-2xl font-bold text-primary">{t('aed')} {selectedListing.priceHourly}</span>
+                      <span className="text-slate-400 text-sm">{t('perHour')}</span>
                     </div>
                     <Button 
                       onClick={() => setSelectedListing(selectedListing)}
                       data-testid="button-book-now"
                     >
-                      <Navigation className="w-4 h-4 mr-2" />
-                      Book Now
+                      <Navigation className="w-4 h-4 mx-2" />
+                      {t('bookNow')}
                     </Button>
                   </div>
                 </div>

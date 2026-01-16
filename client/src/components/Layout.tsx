@@ -9,7 +9,7 @@ import { useLanguage, useTranslation } from "@/lib/i18n";
 export function Layout({ children }: { children: ReactNode }) {
   const [location] = useLocation();
   const { user, isAuthenticated, logout } = useAuth();
-  const { t, language } = useTranslation();
+  const { t } = useTranslation();
   const { isRTL } = useLanguage();
 
   useEffect(() => {
@@ -24,22 +24,43 @@ export function Layout({ children }: { children: ReactNode }) {
   ];
 
   if (!isAuthenticated) {
-    // Return simpler layout for unauthenticated landing page
-    return <>{children}</>;
+    return (
+      <div className={`min-h-screen bg-slate-50 ${isRTL ? 'rtl' : 'ltr'}`}>
+        <header className={`flex items-center justify-between px-4 md:px-8 py-4 bg-white border-b sticky top-0 z-50 shadow-sm ${isRTL ? 'flex-row-reverse' : ''}`}>
+          <Link href="/">
+            <div className={`flex items-center gap-2 ${isRTL ? 'flex-row-reverse' : ''}`}>
+              <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
+                <span className="text-white font-bold text-lg">P</span>
+              </div>
+              <span className="text-xl font-display font-bold text-primary">ParkShare UAE</span>
+            </div>
+          </Link>
+          <div className={`flex items-center gap-2 ${isRTL ? 'flex-row-reverse' : ''}`}>
+            <LanguageSwitcher />
+            <Link href="/api/login">
+              <Button data-testid="button-login">
+                {t('login')}
+              </Button>
+            </Link>
+          </div>
+        </header>
+        {children}
+      </div>
+    );
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col pb-20 md:pb-0">
+    <div className={`min-h-screen bg-slate-50 flex flex-col pb-20 md:pb-0 ${isRTL ? 'rtl' : 'ltr'}`}>
       {/* Desktop Header */}
-      <header className="hidden md:flex items-center justify-between px-8 py-4 bg-white border-b sticky top-0 z-50 shadow-sm">
-        <div className="flex items-center gap-2">
+      <header className={`hidden md:flex items-center justify-between px-8 py-4 bg-white border-b sticky top-0 z-50 shadow-sm ${isRTL ? 'flex-row-reverse' : ''}`}>
+        <div className={`flex items-center gap-2 ${isRTL ? 'flex-row-reverse' : ''}`}>
           <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
             <span className="text-white font-bold text-lg">P</span>
           </div>
           <span className="text-xl font-display font-bold text-primary">ParkShare UAE</span>
         </div>
 
-        <nav className="flex items-center gap-2">
+        <nav className={`flex items-center gap-2 ${isRTL ? 'flex-row-reverse' : ''}`}>
           {navItems.map((item) => (
             <Link key={item.href} href={item.href}>
               <Button
@@ -47,17 +68,17 @@ export function Layout({ children }: { children: ReactNode }) {
                 size="sm"
                 data-testid={item.testId}
               >
-                <item.icon className="w-4 h-4 mr-2" />
+                <item.icon className={`w-4 h-4 ${isRTL ? 'ml-2' : 'mr-2'}`} />
                 {item.label}
               </Button>
             </Link>
           ))}
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className={`flex items-center gap-2 ${isRTL ? 'flex-row-reverse' : ''}`}>
           <Link href="/add-listing">
             <Button data-testid="button-list-spot">
-              <PlusCircle className="w-4 h-4 mr-2" />
+              <PlusCircle className={`w-4 h-4 ${isRTL ? 'ml-2' : 'mr-2'}`} />
               {t('addListing')}
             </Button>
           </Link>
@@ -80,7 +101,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
       {/* Mobile Bottom Navigation */}
       <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t z-50 pb-safe shadow-lg">
-        <div className="flex justify-around items-center py-2">
+        <div className={`flex justify-around items-center py-2 ${isRTL ? 'flex-row-reverse' : ''}`}>
           {navItems.slice(0, 4).map((item) => (
             <Link key={item.href} href={item.href}>
               <div

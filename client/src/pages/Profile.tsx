@@ -5,14 +5,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useState, useEffect } from "react";
-import { Loader2, User, Phone, BadgeCheck, Save } from "lucide-react";
+import { Loader2, Phone, BadgeCheck, Save } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useTranslation, useLanguage } from "@/lib/i18n";
 
 export default function Profile() {
   const { user } = useAuth();
   const { data: profile, isLoading } = useProfile();
   const { mutate: updateProfile, isPending } = useUpdateProfile();
   const { toast } = useToast();
+  const { t } = useTranslation();
+  const { isRTL } = useLanguage();
 
   const [formData, setFormData] = useState({
     phoneNumber: "",
@@ -32,7 +35,7 @@ export default function Profile() {
     e.preventDefault();
     updateProfile(formData, {
       onSuccess: () => {
-        toast({ title: "Profile Updated", description: "Your changes have been saved." });
+        toast({ title: t('profileUpdated'), description: t('changesSaved') });
       },
     });
   };
@@ -40,7 +43,7 @@ export default function Profile() {
   if (isLoading) return <div className="p-8 flex justify-center"><Loader2 className="animate-spin w-8 h-8 text-primary" /></div>;
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-12">
+    <div className={`max-w-2xl mx-auto px-4 py-12 ${isRTL ? 'rtl' : 'ltr'}`}>
       <div className="bg-white rounded-3xl border border-slate-100 shadow-xl overflow-hidden">
         {/* Header with Avatar */}
         <div className="bg-primary/5 p-8 flex flex-col items-center border-b border-slate-100">
@@ -57,7 +60,7 @@ export default function Profile() {
           <div className="flex gap-2 mt-4">
             <div className="bg-white px-3 py-1 rounded-full text-xs font-bold text-primary border shadow-sm flex items-center gap-1">
               <BadgeCheck className="w-3 h-3 text-coral-orange" />
-              Verified User
+              {t('verifiedUser')}
             </div>
           </div>
         </div>
@@ -65,27 +68,27 @@ export default function Profile() {
         {/* Edit Form */}
         <form onSubmit={handleSubmit} className="p-8 space-y-6">
           <div className="space-y-2">
-            <Label htmlFor="phone" className="text-slate-700 font-semibold">Phone Number</Label>
+            <Label htmlFor="phone" className="text-slate-700 font-semibold">{t('phoneNumber')}</Label>
             <div className="relative">
-              <Phone className="absolute left-3 top-3 w-5 h-5 text-slate-400" />
+              <Phone className={`absolute ${isRTL ? 'right-3' : 'left-3'} top-3 w-5 h-5 text-slate-400`} />
               <Input 
                 id="phone" 
                 value={formData.phoneNumber}
                 onChange={(e) => setFormData(prev => ({ ...prev, phoneNumber: e.target.value }))}
-                className="pl-10 h-12 bg-slate-50 border-slate-200 focus:bg-white rounded-xl"
-                placeholder="+971 50 123 4567"
+                className={`${isRTL ? 'pr-10' : 'pl-10'} h-12 bg-slate-50 border-slate-200 focus:bg-white rounded-xl`}
+                placeholder={t('phonePlaceholder')}
               />
             </div>
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="bio" className="text-slate-700 font-semibold">Bio</Label>
+            <Label htmlFor="bio" className="text-slate-700 font-semibold">{t('bio')}</Label>
             <Textarea 
               id="bio"
               value={formData.bio}
               onChange={(e) => setFormData(prev => ({ ...prev, bio: e.target.value }))}
               className="bg-slate-50 border-slate-200 focus:bg-white rounded-xl min-h-[120px]"
-              placeholder="Tell parking owners a bit about yourself..."
+              placeholder={t('bioPlaceholder')}
             />
           </div>
 
@@ -95,8 +98,8 @@ export default function Profile() {
               disabled={isPending}
               className="w-full h-12 rounded-xl text-lg font-bold bg-primary hover:bg-primary/90 shadow-lg shadow-primary/20"
             >
-              {isPending ? <Loader2 className="animate-spin mr-2" /> : <Save className="w-5 h-5 mr-2" />}
-              Save Changes
+              {isPending ? <Loader2 className={`animate-spin ${isRTL ? 'ml-2' : 'mr-2'}`} /> : <Save className={`w-5 h-5 ${isRTL ? 'ml-2' : 'mr-2'}`} />}
+              {t('saveChanges')}
             </Button>
           </div>
         </form>

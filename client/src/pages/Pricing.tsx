@@ -3,9 +3,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Check, Star, Building2, Crown, ArrowRight, Loader2 } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation, useLanguage } from "@/lib/i18n";
 
 interface StripeProduct {
   product_id: string;
@@ -18,7 +19,7 @@ interface StripeProduct {
   emirate: string;
 }
 
-const PLAN_CONFIG: Record<string, { features: string[]; popular?: boolean; isOperator?: boolean }> = {
+const PLAN_CONFIG: Record<string, { features: string[]; featuresAr: string[]; popular?: boolean; isOperator?: boolean }> = {
   dubai: {
     features: [
       "1 parking space listing",
@@ -26,6 +27,13 @@ const PLAN_CONFIG: Record<string, { features: string[]; popular?: boolean; isOpe
       "Booking notifications",
       "In-app messaging",
       "Cash payments",
+    ],
+    featuresAr: [
+      "إعلان موقف واحد",
+      "ظاهر على الخريطة والبحث",
+      "إشعارات الحجز",
+      "المراسلة داخل التطبيق",
+      "الدفع نقداً",
     ],
     popular: true,
   },
@@ -37,6 +45,13 @@ const PLAN_CONFIG: Record<string, { features: string[]; popular?: boolean; isOpe
       "In-app messaging",
       "Cash payments",
     ],
+    featuresAr: [
+      "إعلان موقف واحد",
+      "ظاهر على الخريطة والبحث",
+      "إشعارات الحجز",
+      "المراسلة داخل التطبيق",
+      "الدفع نقداً",
+    ],
   },
   abudhabi: {
     features: [
@@ -45,6 +60,13 @@ const PLAN_CONFIG: Record<string, { features: string[]; popular?: boolean; isOpe
       "Booking notifications",
       "In-app messaging",
       "Cash payments",
+    ],
+    featuresAr: [
+      "إعلان موقف واحد",
+      "ظاهر على الخريطة والبحث",
+      "إشعارات الحجز",
+      "المراسلة داخل التطبيق",
+      "الدفع نقداً",
     ],
   },
   operator: {
@@ -55,16 +77,24 @@ const PLAN_CONFIG: Record<string, { features: string[]; popular?: boolean; isOpe
       "Bulk hourly deals",
       "Analytics dashboard",
     ],
+    featuresAr: [
+      "إعلانات غير محدودة في نفس المنشأة",
+      "شارة مشغل موثق",
+      "دعم ذو أولوية",
+      "عروض الساعات بالجملة",
+      "لوحة تحليلات",
+    ],
     isOperator: true,
   },
 };
 
 export default function Pricing() {
-  const { user, isAuthenticated, isLoading: authLoading } = useAuth();
+  const { isAuthenticated } = useAuth();
   const { toast } = useToast();
+  const { t, language } = useTranslation();
+  const { isRTL } = useLanguage();
   const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
 
-  // Fetch products from Stripe
   const { data: products, isLoading: productsLoading } = useQuery<StripeProduct[]>({
     queryKey: ['/api/stripe/products'],
   });
@@ -87,7 +117,7 @@ export default function Pricing() {
 
       if (!res.ok) {
         const error = await res.json();
-        throw new Error(error.message || "Failed to create checkout");
+        throw new Error(error.message || t('failedCheckout'));
       }
 
       const { url } = await res.json();
@@ -96,8 +126,8 @@ export default function Pricing() {
       }
     } catch (error: any) {
       toast({
-        title: "Error",
-        description: error.message || "Something went wrong",
+        title: t('error'),
+        description: error.message || t('somethingWentWrong'),
         variant: "destructive",
       });
     } finally {
@@ -105,38 +135,46 @@ export default function Pricing() {
     }
   };
 
-  // Build display plans from fetched products
+  const emirateNames: Record<string, { en: string; ar: string }> = {
+    dubai: { en: 'Dubai', ar: 'دبي' },
+    sharjah: { en: 'Sharjah', ar: 'الشارقة' },
+    abudhabi: { en: 'Abu Dhabi', ar: 'أبوظبي' },
+    operator: { en: 'any location (unlimited)', ar: 'أي موقع (غير محدود)' },
+  };
+
   const displayPlans = products?.map(product => {
     const emirate = product.emirate || 'dubai';
     const config = PLAN_CONFIG[emirate] || PLAN_CONFIG.dubai;
+    const emirateName = emirateNames[emirate] || emirateNames.dubai;
+    const descriptionText = `${t('listParkingIn')} ${language === 'ar' ? emirateName.ar : emirateName.en}`;
     return {
       id: emirate,
       name: product.name.replace('ParkShare ', ''),
       price: Math.round((product.unit_amount || 0) / 100),
-      description: product.description || `List your parking in ${emirate}`,
+      description: descriptionText,
       priceId: product.price_id,
-      ...config,
+      features: language === 'ar' ? config.featuresAr : config.features,
+      popular: config.popular,
+      isOperator: config.isOperator,
     };
   }) || [];
 
-  // Sort plans: dubai first, then sharjah, abudhabi, operator
   const sortOrder = ['dubai', 'sharjah', 'abudhabi', 'operator'];
   displayPlans.sort((a, b) => sortOrder.indexOf(a.id) - sortOrder.indexOf(b.id));
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-teal-50/30 py-12 px-4">
+    <div className={`min-h-screen bg-gradient-to-br from-slate-50 via-white to-teal-50/30 py-12 px-4 ${isRTL ? 'rtl' : 'ltr'}`}>
       <div className="max-w-6xl mx-auto">
         {/* Header */}
         <div className="text-center mb-12">
           <Badge variant="secondary" className="mb-4">
-            <Star className="w-3 h-3 mr-1" /> 7-Day Free Trial
+            <Star className="w-3 h-3 mx-1" /> {t('freeTrialBadge')}
           </Badge>
           <h1 className="text-4xl md:text-5xl font-bold text-slate-900 mb-4">
-            Start Earning from Your <span className="text-primary">Parking Space</span>
+            {t('startEarning')}
           </h1>
           <p className="text-lg text-slate-600 max-w-2xl mx-auto">
-            List your parking space and connect with thousands of renters across the UAE. 
-            Cancel anytime during your free trial.
+            {t('startEarningDesc')}
           </p>
         </div>
 
@@ -144,7 +182,7 @@ export default function Pricing() {
         {productsLoading && (
           <div className="flex justify-center items-center py-20">
             <Loader2 className="w-8 h-8 animate-spin text-primary" />
-            <span className="ml-2 text-slate-600">Loading plans...</span>
+            <span className={`${isRTL ? 'mr-2' : 'ml-2'} text-slate-600`}>{t('loadingPlans')}</span>
           </div>
         )}
 
@@ -159,8 +197,8 @@ export default function Pricing() {
               } ${plan.isOperator ? "md:col-span-2 lg:col-span-1 bg-gradient-to-br from-slate-900 to-slate-800 text-white" : ""}`}
             >
               {plan.popular && (
-                <div className="absolute top-0 right-0 bg-primary text-white text-xs font-bold px-3 py-1 rounded-bl-lg">
-                  Most Popular
+                <div className={`absolute top-0 ${isRTL ? 'left-0 rounded-br-lg' : 'right-0 rounded-bl-lg'} bg-primary text-white text-xs font-bold px-3 py-1`}>
+                  {t('mostPopular')}
                 </div>
               )}
               
@@ -183,9 +221,9 @@ export default function Pricing() {
               <CardContent>
                 <div className="mb-6">
                   <span className={`text-4xl font-bold ${plan.isOperator ? "text-white" : "text-slate-900"}`}>
-                    AED {plan.price}
+                    {t('aed')} {plan.price}
                   </span>
-                  <span className={plan.isOperator ? "text-slate-300" : "text-slate-500"}>/month</span>
+                  <span className={plan.isOperator ? "text-slate-300" : "text-slate-500"}>{t('monthlyPrice')}</span>
                 </div>
 
                 <ul className="space-y-3">
@@ -209,10 +247,10 @@ export default function Pricing() {
                   data-testid={`button-subscribe-${plan.id}`}
                 >
                   {loadingPlan === plan.id ? (
-                    "Processing..."
+                    t('loading')
                   ) : (
                     <>
-                      Start Free Trial <ArrowRight className="w-4 h-4 ml-2" />
+                      {t('startFreeTrial')} <ArrowRight className={`w-4 h-4 ${isRTL ? 'mr-2 rotate-180' : 'ml-2'}`} />
                     </>
                   )}
                 </Button>
@@ -225,21 +263,20 @@ export default function Pricing() {
         {/* No products available */}
         {!productsLoading && displayPlans.length === 0 && (
           <div className="text-center py-12">
-            <p className="text-slate-600">Subscription plans are being set up. Please check back shortly.</p>
+            <p className="text-slate-600">{t('plansNotAvailable')}</p>
           </div>
         )}
 
         {/* Additional Info */}
         <div className="text-center text-slate-500 text-sm">
           <p className="mb-2">
-            <strong>Additional parking:</strong> +AED 39/month per extra space
+            <strong>{t('additionalParking')}</strong> {t('additionalParkingPrice')}
           </p>
           <p className="mb-2">
-            <strong>Annual plans:</strong> Get 20% off (pay for 10 months, get 12)
+            <strong>{t('annualPlans')}</strong> {t('annualDiscount')}
           </p>
           <p>
-            All rental payments are made directly in cash between owner and renter.
-            ParkShare only charges for listing subscriptions.
+            {t('rentalPaymentNote')}
           </p>
         </div>
       </div>

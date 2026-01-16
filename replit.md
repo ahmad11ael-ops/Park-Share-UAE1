@@ -126,9 +126,12 @@ Then scan the QR code with Expo Go app on your device.
 
 ### Bilingual Support (EN/AR) (NEW)
 - **Arabic Language**: Full Arabic translation with RTL layout support
-- **Language Switcher**: Globe icon in header toggles between English and Arabic
-- **i18n System**: React Context-based with localStorage persistence
-- **RTL Layout**: Automatic direction change when Arabic is selected
+- **Language Switcher**: Button with visible text labels ("العربية" / "English") in header
+- **Auto-detection**: Device language detected on first visit (navigator.language)
+- **i18n System**: React Context-based with localStorage persistence ('parkshare-language')
+- **RTL Layout**: Automatic direction change when Arabic is selected (document.dir)
+- **Unauthenticated Header**: Logo, language switcher, and login button for all users
+- **Translation Files**: All strings in client/src/lib/i18n.tsx with EN and AR dictionaries
 
 ### Mobile App
 - **React Native + Expo**: Complete mobile app implementation
