@@ -88,3 +88,28 @@ Preferred communication style: Simple, everyday language.
 - `REPL_ID`: Replit environment identifier
 - `ISSUER_URL`: OIDC issuer (defaults to Replit)
 - `REPLIT_DOMAINS`: For Stripe webhook configuration
+
+## Recent Changes (January 2026)
+
+### Completed Features
+- **Interactive Map**: Leaflet-based map with custom price markers (AED prices displayed)
+- **Booking Flow**: Modal-based booking with date/time selection
+- **Stripe Subscriptions**: Owner subscription payments with emirate-based pricing
+- **Pricing Page**: 4 subscription tiers (Dubai AED 79, Sharjah AED 59, Abu Dhabi AED 69, Operator AED 499)
+- **Subscription Success**: Post-payment success page with redirect to add listing
+
+### Color Palette
+- Primary: Deep Teal (#0D7377)
+- Secondary: Coral Orange (#FF8552)
+
+### Key Routes
+- `/` - Landing page (unauthenticated) + Home map view (authenticated)
+- `/pricing` - Subscription plans for parking owners
+- `/bookings` - View and manage bookings
+- `/profile` - User profile management
+- `/add-listing` - Create new parking listing
+- `/subscription/success` - Subscription confirmation page
+
+### Demo Data
+- 3 sample listings in Dubai Marina, Downtown Dubai, and Sharjah
+- Uses Unsplash images for parking photos
