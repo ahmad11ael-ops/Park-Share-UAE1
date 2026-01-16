@@ -37,9 +37,14 @@ export function Layout({ children }: { children: ReactNode }) {
           </Link>
           <div className={`flex items-center gap-2 ${isRTL ? 'flex-row-reverse' : ''}`}>
             <LanguageSwitcher />
-            <Link href="/api/login">
-              <Button data-testid="button-login">
+            <Link href="/login">
+              <Button variant="outline" data-testid="button-login">
                 {t('login')}
+              </Button>
+            </Link>
+            <Link href="/register">
+              <Button data-testid="button-register">
+                {t('register')}
               </Button>
             </Link>
           </div>

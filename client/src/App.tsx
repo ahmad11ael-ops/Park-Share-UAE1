@@ -10,6 +10,8 @@ import Bookings from "@/pages/Bookings";
 import Profile from "@/pages/Profile";
 import AddListing from "@/pages/AddListing";
 import Pricing from "@/pages/Pricing";
+import Login from "@/pages/Login";
+import Register from "@/pages/Register";
 import NotFound from "@/pages/not-found";
 import { Button } from "@/components/ui/button";
 import { Check } from "lucide-react";
@@ -37,11 +39,10 @@ function Router() {
     <Layout>
       <Switch>
         <Route path="/" component={() => {
-          // Conditional rendering handled inside components or via redirects
-          // but here we can just render Home which handles its own empty states
-          // or Landing if not logged in (handled inside Landing component logic)
           return <><Landing /><Home /></>;
         }} />
+        <Route path="/login" component={Login} />
+        <Route path="/register" component={Register} />
         <Route path="/bookings" component={Bookings} />
         <Route path="/profile" component={Profile} />
         <Route path="/add-listing" component={AddListing} />

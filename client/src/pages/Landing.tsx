@@ -39,7 +39,7 @@ export default function Landing() {
             </p>
             <div className={`flex flex-col sm:flex-row gap-4 ${isRTL ? 'sm:flex-row-reverse' : ''}`}>
               <Button asChild size="lg" variant="secondary" data-testid="button-get-started">
-                <a href="/api/login">{t('getStarted')}</a>
+                <a href="/register">{t('getStarted')}</a>
               </Button>
               <Button asChild size="lg" variant="outline" className="border-white/30 text-white bg-white/10 backdrop-blur-sm" data-testid="button-learn-more">
                 <a href="#features">{t('learnMore')}</a>

@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { api } from "@shared/routes";
 import { z } from "zod";
-import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
+import { setupCustomAuth, isAuthenticated } from "./auth";
 import { db } from "./db";
 import { parkingListings, users, profiles } from "@shared/schema";
 import { eq, sql } from "drizzle-orm";
@@ -13,9 +13,8 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  // Setup Auth FIRST
-  await setupAuth(app);
-  registerAuthRoutes(app);
+  // Setup custom email/password Auth
+  setupCustomAuth(app);
 
   // === SEED DATA ===
   async function seed() {
