@@ -1,0 +1,56 @@
+{
+  "expo": {
+    "name": "ParkShare UAE",
+    "slug": "parkshare-uae",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "scheme": "parkshare",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0D7377"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.parkshare.uae",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "ParkShare needs your location to show nearby parking spots."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0D7377"
+      },
+      "package": "com.parkshare.uae",
+      "edgeToEdgeEnabled": true,
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-web-browser",
+      "expo-secure-store",
+      "expo-location",
+      [
+        "expo-auth-session",
+        {
+          "scheme": "parkshare"
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "parkshare-uae"
+      }
+    }
+  }
+}
