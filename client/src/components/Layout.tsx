@@ -1,16 +1,18 @@
 import { ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
-import { Home, Map as MapIcon, Calendar, User, LogIn, LogOut, Search, PlusCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Map as MapIcon, Calendar, User, LogOut, PlusCircle, DollarSign } from "lucide-react";
 
 export function Layout({ children }: { children: ReactNode }) {
   const [location] = useLocation();
   const { user, isAuthenticated, logout } = useAuth();
 
   const navItems = [
-    { href: "/", label: "Explore", icon: MapIcon },
-    { href: "/bookings", label: "My Bookings", icon: Calendar },
-    { href: "/profile", label: "Profile", icon: User },
+    { href: "/", label: "Explore", icon: MapIcon, testId: "nav-explore" },
+    { href: "/bookings", label: "My Bookings", icon: Calendar, testId: "nav-bookings" },
+    { href: "/pricing", label: "Pricing", icon: DollarSign, testId: "nav-pricing" },
+    { href: "/profile", label: "Profile", icon: User, testId: "nav-profile" },
   ];
 
   if (!isAuthenticated) {
@@ -29,34 +31,36 @@ export function Layout({ children }: { children: ReactNode }) {
           <span className="text-xl font-display font-bold text-primary">ParkShare UAE</span>
         </div>
 
-        <nav className="flex items-center gap-8">
+        <nav className="flex items-center gap-2">
           {navItems.map((item) => (
             <Link key={item.href} href={item.href}>
-              <div
-                className={`flex items-center gap-2 text-sm font-medium transition-colors cursor-pointer hover:text-primary ${
-                  location === item.href ? "text-primary" : "text-slate-500"
-                }`}
+              <Button
+                variant={location === item.href ? "secondary" : "ghost"}
+                size="sm"
+                data-testid={item.testId}
               >
-                <item.icon className="w-4 h-4" />
+                <item.icon className="w-4 h-4 mr-2" />
                 {item.label}
-              </div>
+              </Button>
             </Link>
           ))}
         </nav>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2">
           <Link href="/add-listing">
-            <button className="px-4 py-2 bg-accent text-white rounded-lg font-medium hover:bg-accent/90 transition-colors flex items-center gap-2 text-sm shadow-lg shadow-accent/20">
-              <PlusCircle className="w-4 h-4" />
+            <Button data-testid="button-list-spot">
+              <PlusCircle className="w-4 h-4 mr-2" />
               List Spot
-            </button>
+            </Button>
           </Link>
-          <button
+          <Button
+            variant="ghost"
+            size="icon"
             onClick={() => logout()}
-            className="p-2 text-slate-400 hover:text-destructive transition-colors"
+            data-testid="button-logout"
           >
             <LogOut className="w-5 h-5" />
-          </button>
+          </Button>
         </div>
       </header>
 
@@ -66,18 +70,19 @@ export function Layout({ children }: { children: ReactNode }) {
       </main>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t z-50 pb-safe">
-        <div className="flex justify-around items-center p-3">
-          {navItems.map((item) => (
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t z-50 pb-safe shadow-lg">
+        <div className="flex justify-around items-center py-2">
+          {navItems.slice(0, 4).map((item) => (
             <Link key={item.href} href={item.href}>
               <div
-                className={`flex flex-col items-center gap-1 p-2 rounded-xl transition-all cursor-pointer ${
+                className={`flex flex-col items-center gap-1 p-2 rounded-lg cursor-pointer ${
                   location === item.href
                     ? "text-primary bg-primary/5"
                     : "text-slate-400"
                 }`}
+                data-testid={`mobile-${item.testId}`}
               >
-                <item.icon className={`w-6 h-6 ${location === item.href ? "stroke-[2.5px]" : "stroke-2"}`} />
+                <item.icon className={`w-5 h-5 ${location === item.href ? "stroke-[2.5px]" : "stroke-2"}`} />
                 <span className="text-[10px] font-medium">{item.label}</span>
               </div>
             </Link>

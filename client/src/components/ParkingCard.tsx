@@ -1,15 +1,16 @@
-import { ParkingListing } from "@shared/schema";
+import type { Listing } from "@shared/schema";
 import { Badge } from "@/components/ui/badge";
-import { MapPin, Car, Shield, Ruler } from "lucide-react";
+import { MapPin, Car, Shield, Ruler, Navigation2 } from "lucide-react";
 import { motion } from "framer-motion";
 
 interface ParkingCardProps {
-  listing: ParkingListing;
+  listing: Listing;
   onClick?: () => void;
   compact?: boolean;
+  distance?: number;
 }
 
-export function ParkingCard({ listing, onClick, compact = false }: ParkingCardProps) {
+export function ParkingCard({ listing, onClick, compact = false, distance }: ParkingCardProps) {
   // Use first photo or placeholder
   const imageUrl = listing.photos && listing.photos.length > 0 
     ? listing.photos[0] 
@@ -48,6 +49,15 @@ export function ParkingCard({ listing, onClick, compact = false }: ParkingCardPr
           <div className="flex items-center gap-1.5 text-slate-500 text-sm mb-3">
             <MapPin className="w-3.5 h-3.5 text-coral-orange" />
             <span className="truncate">{listing.address}, {listing.city}</span>
+            {distance !== undefined && (
+              <span 
+                className="flex items-center gap-1 text-primary font-medium ml-auto shrink-0"
+                data-testid={`text-distance-${listing.id}`}
+              >
+                <Navigation2 className="w-3 h-3" />
+                {distance < 1 ? `${Math.round(distance * 1000)}m` : `${distance.toFixed(1)}km`}
+              </span>
+            )}
           </div>
 
           {!compact && (

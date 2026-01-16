@@ -7,12 +7,14 @@ interface ParkingMapProps {
   listings: Listing[];
   onMarkerClick: (listing: Listing) => void;
   selectedListing?: Listing | null;
+  userLocation?: { lat: number; lng: number } | null;
 }
 
-export function ParkingMap({ listings, onMarkerClick, selectedListing }: ParkingMapProps) {
+export function ParkingMap({ listings, onMarkerClick, selectedListing, userLocation }: ParkingMapProps) {
   const mapRef = useRef<L.Map | null>(null);
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const markersRef = useRef<L.Marker[]>([]);
+  const userMarkerRef = useRef<L.Marker | null>(null);
 
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
@@ -93,6 +95,42 @@ export function ParkingMap({ listings, onMarkerClick, selectedListing }: Parking
       mapRef.current.setView([lat, lng], 14, { animate: true });
     }
   }, [selectedListing]);
+
+  // Handle user location marker
+  useEffect(() => {
+    if (!mapRef.current) return;
+
+    // Remove existing user marker
+    if (userMarkerRef.current) {
+      userMarkerRef.current.remove();
+      userMarkerRef.current = null;
+    }
+
+    if (userLocation) {
+      const userIcon = L.divIcon({
+        className: "user-location-marker",
+        html: `
+          <div style="
+            width: 20px;
+            height: 20px;
+            background: #3b82f6;
+            border: 3px solid white;
+            border-radius: 50%;
+            box-shadow: 0 2px 10px rgba(59, 130, 246, 0.5);
+          "></div>
+        `,
+        iconSize: [20, 20],
+        iconAnchor: [10, 10],
+      });
+
+      userMarkerRef.current = L.marker([userLocation.lat, userLocation.lng], { icon: userIcon })
+        .addTo(mapRef.current)
+        .bindPopup("Your Location");
+
+      // Center map on user location
+      mapRef.current.setView([userLocation.lat, userLocation.lng], 13, { animate: true });
+    }
+  }, [userLocation]);
 
   return (
     <div 

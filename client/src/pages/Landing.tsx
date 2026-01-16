@@ -1,14 +1,12 @@
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
-import { Link, useLocation } from "wouter";
-import { MapPin, Shield, Wallet, ArrowRight } from "lucide-react";
+import { MapPin, Shield, Wallet } from "lucide-react";
 
 export default function Landing() {
   const { isAuthenticated } = useAuth();
-  const [, setLocation] = useLocation();
 
+  // Don't render landing page if user is authenticated
   if (isAuthenticated) {
-    setLocation("/");
     return null;
   }
 
@@ -33,13 +31,11 @@ export default function Landing() {
               Find secure parking spots instantly or rent out your unused space to earn extra income. The Airbnb for parking has arrived.
             </p>
             <div className="flex flex-col sm:flex-row gap-4">
-              <a href="/api/login">
-                <Button className="w-full sm:w-auto h-14 px-8 rounded-2xl bg-white text-primary text-lg font-bold hover:bg-slate-50 shadow-xl shadow-black/10 transition-transform hover:-translate-y-1">
-                  Get Started
-                </Button>
-              </a>
-              <Button variant="outline" className="w-full sm:w-auto h-14 px-8 rounded-2xl border-white/30 text-white bg-white/10 backdrop-blur-sm hover:bg-white/20 text-lg font-medium">
-                Learn More
+              <Button asChild size="lg" variant="secondary" data-testid="button-get-started">
+                <a href="/api/login">Get Started</a>
+              </Button>
+              <Button asChild size="lg" variant="outline" className="border-white/30 text-white bg-white/10 backdrop-blur-sm" data-testid="button-learn-more">
+                <a href="#features">Learn More</a>
               </Button>
             </div>
           </div>

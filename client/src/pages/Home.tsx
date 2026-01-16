@@ -1,25 +1,92 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { useListings } from "@/hooks/use-listings";
+import { useAuth } from "@/hooks/use-auth";
 import { ParkingCard } from "@/components/ParkingCard";
 import { BookingModal } from "@/components/BookingModal";
 import { ParkingMap } from "@/components/ParkingMap";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Search, Filter, Map as MapIcon, List, Navigation } from "lucide-react";
+import { Search, Filter, Map as MapIcon, List, Navigation, Locate, X } from "lucide-react";
 import type { Listing } from "@shared/schema";
 import { motion, AnimatePresence } from "framer-motion";
+import { useToast } from "@/hooks/use-toast";
+
+// Calculate distance between two coordinates in km
+function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+    Math.sin(dLon/2) * Math.sin(dLon/2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  return R * c;
+}
 
 export default function Home() {
+  const { isAuthenticated } = useAuth();
+  const { toast } = useToast();
   const [view, setView] = useState<"list" | "map">("map");
   const [search, setSearch] = useState("");
   const [selectedListing, setSelectedListing] = useState<Listing | null>(null);
+  const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [isLocating, setIsLocating] = useState(false);
   
   const { data: listings, isLoading } = useListings({ city: search || undefined });
+
+  // Sort listings by distance if user location is available
+  const sortedListings = listings && userLocation 
+    ? [...listings].sort((a, b) => {
+        const distA = calculateDistance(userLocation.lat, userLocation.lng, parseFloat(a.latitude), parseFloat(a.longitude));
+        const distB = calculateDistance(userLocation.lat, userLocation.lng, parseFloat(b.latitude), parseFloat(b.longitude));
+        return distA - distB;
+      })
+    : listings;
 
   const handleMarkerClick = useCallback((listing: Listing) => {
     setSelectedListing(listing);
   }, []);
+
+  const findNearMe = useCallback(() => {
+    if (!navigator.geolocation) {
+      toast({
+        title: "Location not supported",
+        description: "Your browser doesn't support location services.",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    setIsLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setUserLocation({
+          lat: position.coords.latitude,
+          lng: position.coords.longitude
+        });
+        setIsLocating(false);
+        toast({
+          title: "Location found",
+          description: "Showing parking spots nearest to you.",
+        });
+      },
+      (error) => {
+        setIsLocating(false);
+        toast({
+          title: "Couldn't get location",
+          description: "Please enable location access in your browser settings.",
+          variant: "destructive"
+        });
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  }, [toast]);
+
+  // Don't render if not authenticated
+  if (!isAuthenticated) {
+    return null;
+  }
 
   return (
     <div className="h-full bg-slate-50 flex flex-col">
@@ -38,6 +105,22 @@ export default function Home() {
           </div>
           
           <div className="flex items-center gap-2 w-full md:w-auto">
+            <Button
+              variant={userLocation ? "default" : "outline"}
+              size="sm"
+              onClick={userLocation ? () => setUserLocation(null) : findNearMe}
+              disabled={isLocating}
+              data-testid="button-near-me"
+            >
+              {isLocating ? (
+                <>Loading...</>
+              ) : userLocation ? (
+                <><X className="w-4 h-4 mr-2" /> Clear Location</>
+              ) : (
+                <><Locate className="w-4 h-4 mr-2" /> Near Me</>
+              )}
+            </Button>
+            
             <div className="flex bg-slate-100 p-1 rounded-lg">
               <Button
                 variant={view === "list" ? "secondary" : "ghost"}
@@ -83,7 +166,7 @@ export default function Home() {
         ) : view === "list" ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 pb-20">
             <AnimatePresence>
-              {listings?.map((listing) => (
+              {sortedListings?.map((listing, index) => (
                 <motion.div
                   key={listing.id}
                   initial={{ opacity: 0, y: 20 }}
@@ -94,6 +177,10 @@ export default function Home() {
                   <ParkingCard 
                     listing={listing} 
                     onClick={() => setSelectedListing(listing)}
+                    distance={userLocation ? calculateDistance(
+                      userLocation.lat, userLocation.lng,
+                      parseFloat(listing.latitude), parseFloat(listing.longitude)
+                    ) : undefined}
                   />
                 </motion.div>
               ))}
@@ -102,9 +189,10 @@ export default function Home() {
         ) : (
           <div className="h-[calc(100vh-200px)] min-h-[500px] w-full rounded-3xl overflow-hidden shadow-xl border border-slate-200 relative">
             <ParkingMap 
-              listings={listings || []} 
+              listings={sortedListings || []} 
               onMarkerClick={handleMarkerClick}
               selectedListing={selectedListing}
+              userLocation={userLocation}
             />
             
             {/* Quick Info Panel for selected listing */}
