@@ -1,4 +1,5 @@
 import { View, Text, StyleSheet, FlatList, ActivityIndicator, TouchableOpacity } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, borderRadius, typography } from '../theme/colors';
 import { useBookings } from '../hooks/useBookings';
@@ -6,6 +7,7 @@ import { Booking } from '../types';
 
 export default function BookingsScreen() {
   const { data: bookings, isLoading } = useBookings();
+  const navigation = useNavigation<any>();
 
   if (isLoading) {
     return (
@@ -15,13 +17,19 @@ export default function BookingsScreen() {
     );
   }
 
+  const handleViewDetails = (booking: Booking) => {
+    if (booking.listing) {
+      navigation.navigate('ListingDetail', { listing: booking.listing });
+    }
+  };
+
   return (
     <View style={styles.container}>
       <FlatList
         data={bookings}
         keyExtractor={(item) => item.id.toString()}
         contentContainerStyle={styles.listContent}
-        renderItem={({ item }) => <BookingCard booking={item} />}
+        renderItem={({ item }) => <BookingCard booking={item} onViewDetails={() => handleViewDetails(item)} />}
         ListEmptyComponent={
           <View style={styles.emptyState}>
             <Ionicons name="calendar-outline" size={64} color={colors.textSecondary} />
@@ -36,7 +44,7 @@ export default function BookingsScreen() {
   );
 }
 
-function BookingCard({ booking }: { booking: Booking }) {
+function BookingCard({ booking, onViewDetails }: { booking: Booking; onViewDetails: () => void }) {
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'confirmed':
@@ -97,7 +105,7 @@ function BookingCard({ booking }: { booking: Booking }) {
           <Text style={styles.priceLabel}>Total (Cash)</Text>
           <Text style={styles.price}>AED {booking.totalPrice}</Text>
         </View>
-        <TouchableOpacity style={styles.detailsButton}>
+        <TouchableOpacity style={styles.detailsButton} onPress={onViewDetails}>
           <Text style={styles.detailsButtonText}>View Details</Text>
           <Ionicons name="chevron-forward" size={16} color={colors.primary} />
         </TouchableOpacity>

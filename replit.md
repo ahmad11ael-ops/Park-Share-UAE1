@@ -16,7 +16,29 @@ Preferred communication style: Simple, everyday language.
 
 ## System Architecture
 
-### Frontend Architecture
+### Mobile App (React Native + Expo) - NEW
+Located in `/mobile` directory:
+- **Framework**: React Native with Expo SDK 54
+- **Navigation**: React Navigation (bottom tabs + stack)
+- **State Management**: TanStack React Query
+- **Maps**: react-native-maps
+- **Authentication**: expo-auth-session with Replit OIDC
+- **Storage**: expo-secure-store for tokens
+
+**Key Mobile Directories:**
+- `mobile/src/screens/` - All app screens (Home, Bookings, Pricing, Profile, etc.)
+- `mobile/src/navigation/` - React Navigation setup
+- `mobile/src/hooks/` - Custom hooks (useAuth, useListings, useBookings)
+- `mobile/src/services/` - API client and service functions
+- `mobile/src/theme/` - Colors, typography, spacing constants
+
+**Running the Mobile App:**
+```bash
+cd mobile && npx expo start
+```
+Then scan the QR code with Expo Go app on your device.
+
+### Web Frontend Architecture
 - **Framework**: React 18 with TypeScript
 - **Routing**: Wouter (lightweight React router)
 - **State Management**: TanStack React Query for server state
@@ -59,6 +81,7 @@ Preferred communication style: Simple, everyday language.
 - **Session Store**: PostgreSQL via connect-pg-simple
 - **Pattern**: Passport.js with OIDC strategy
 - **Protected Routes**: `isAuthenticated` middleware for API endpoints
+- **Mobile**: expo-auth-session with PKCE flow
 
 ### Payment Processing
 - **Provider**: Stripe (via Replit Stripe connector)
@@ -71,16 +94,19 @@ Preferred communication style: Simple, everyday language.
 ### Third-Party Services
 - **Replit Auth**: User authentication via OpenID Connect
 - **Stripe**: Subscription billing for parking owners
-- **OpenStreetMap**: Map tiles via Leaflet
+- **OpenStreetMap**: Map tiles via Leaflet (web) / react-native-maps (mobile)
 
 ### Key NPM Packages
 - `drizzle-orm` / `drizzle-kit`: Database ORM and migrations
 - `@tanstack/react-query`: Server state management
-- `leaflet`: Interactive maps
-- `framer-motion`: Animations
+- `leaflet`: Interactive maps (web)
+- `react-native-maps`: Interactive maps (mobile)
+- `framer-motion`: Animations (web)
 - `zod`: Runtime validation
 - `passport` / `openid-client`: Authentication
 - `stripe` / `stripe-replit-sync`: Payment processing
+- `expo`: Mobile app framework
+- `@react-navigation/native`: Mobile navigation
 
 ### Environment Variables Required
 - `DATABASE_URL`: PostgreSQL connection string
@@ -88,21 +114,29 @@ Preferred communication style: Simple, everyday language.
 - `REPL_ID`: Replit environment identifier
 - `ISSUER_URL`: OIDC issuer (defaults to Replit)
 - `REPLIT_DOMAINS`: For Stripe webhook configuration
+- `EXPO_PUBLIC_API_URL`: Backend API URL for mobile app
 
 ## Recent Changes (January 2026)
 
-### Completed Features
-- **Interactive Map**: Leaflet-based map with custom price markers (AED prices displayed)
-- **Booking Flow**: Modal-based booking with date/time selection
-- **Stripe Subscriptions**: Owner subscription payments with emirate-based pricing
-- **Pricing Page**: 4 subscription tiers (Dubai AED 79, Sharjah AED 59, Abu Dhabi AED 69, Operator AED 499)
-- **Subscription Success**: Post-payment success page with redirect to add listing
+### Mobile App (NEW)
+- **React Native + Expo**: Complete mobile app implementation
+- **Screens**: Home (map), Bookings, Pricing, Profile, Login, Add Listing
+- **Maps**: react-native-maps with price markers
+- **Navigation**: Bottom tabs + stack navigation
+- **Styling**: Custom theme matching web design (Deep Teal + Coral Orange)
+- **Ready for App Store**: Configured for iOS and Android builds
+
+### Web App Fixes
+- **Interactive Map**: Fixed z-index issues with Leaflet map
+- **Mobile Layout**: Fixed map overlapping bottom navigation
+- **Stripe Integration**: Products auto-created on startup
+- **Pricing Page**: Dynamic prices from Stripe API
 
 ### Color Palette
 - Primary: Deep Teal (#0D7377)
 - Secondary: Coral Orange (#FF8552)
 
-### Key Routes
+### Key Routes (Web)
 - `/` - Landing page (unauthenticated) + Home map view (authenticated)
 - `/pricing` - Subscription plans for parking owners
 - `/bookings` - View and manage bookings
@@ -113,3 +147,11 @@ Preferred communication style: Simple, everyday language.
 ### Demo Data
 - 3 sample listings in Dubai Marina, Downtown Dubai, and Sharjah
 - Uses Unsplash images for parking photos
+
+## Publishing to App Store
+
+To publish the mobile app to Apple App Store:
+1. Ensure you have an Apple Developer account ($99/year)
+2. Run `cd mobile && npx eas build --platform ios`
+3. Use Replit's publishing pane to submit to TestFlight
+4. Submit to App Store review from App Store Connect

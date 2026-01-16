@@ -8,7 +8,7 @@ import {
   TextInput,
   Alert,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, borderRadius, typography } from '../theme/colors';
@@ -18,6 +18,7 @@ import { Profile } from '../types';
 
 export default function ProfileScreen() {
   const { user, logout } = useAuth();
+  const navigation = useNavigation<any>();
   const queryClient = useQueryClient();
   const [isEditing, setIsEditing] = useState(false);
   const [phone, setPhone] = useState('');
@@ -138,7 +139,7 @@ export default function ProfileScreen() {
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Actions</Text>
         <View style={styles.actionsCard}>
-          <TouchableOpacity style={styles.actionRow}>
+          <TouchableOpacity style={styles.actionRow} onPress={() => navigation.navigate('AddListing')}>
             <View style={styles.actionLabel}>
               <Ionicons name="add-circle-outline" size={20} color={colors.primary} />
               <Text style={styles.actionText}>Add Parking Listing</Text>

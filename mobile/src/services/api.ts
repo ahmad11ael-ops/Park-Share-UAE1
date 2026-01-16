@@ -7,8 +7,18 @@ export const apiClient = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
-  withCredentials: true,
+  timeout: 15000,
 });
+
+apiClient.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) {
+      console.log('Unauthorized - token may be expired');
+    }
+    return Promise.reject(error);
+  }
+);
 
 export async function fetchListings() {
   const response = await apiClient.get('/api/listings');
@@ -17,6 +27,21 @@ export async function fetchListings() {
 
 export async function fetchListing(id: number) {
   const response = await apiClient.get(`/api/listings/${id}`);
+  return response.data;
+}
+
+export async function createListing(data: {
+  title: string;
+  description?: string;
+  address: string;
+  emirate: string;
+  latitude: string;
+  longitude: string;
+  pricePerHour: string;
+  pricePerDay?: string;
+  pricePerMonth?: string;
+}) {
+  const response = await apiClient.post('/api/listings', data);
   return response.data;
 }
 
@@ -36,6 +61,11 @@ export async function fetchBookings() {
   return response.data;
 }
 
+export async function fetchBooking(id: number) {
+  const response = await apiClient.get(`/api/bookings/${id}`);
+  return response.data;
+}
+
 export async function fetchProfile() {
   const response = await apiClient.get('/api/profile');
   return response.data;
@@ -52,7 +82,10 @@ export async function fetchStripeProducts() {
 }
 
 export async function createCheckoutSession(priceId: string) {
-  const response = await apiClient.post('/api/stripe/create-checkout-session', { priceId });
+  const response = await apiClient.post('/api/stripe/create-checkout-session', { 
+    priceId,
+    isMobile: true,
+  });
   return response.data;
 }
 
