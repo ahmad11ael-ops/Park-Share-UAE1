@@ -1,5 +1,7 @@
 import { Express, Request, Response, NextFunction } from "express";
 import bcrypt from "bcryptjs";
+import session from "express-session";
+import connectPg from "connect-pg-simple";
 import { db } from "./db";
 import { users, profiles, registerSchema, loginSchema } from "@shared/schema";
 import { eq } from "drizzle-orm";
@@ -10,7 +12,31 @@ declare module "express-session" {
   }
 }
 
+function getSession() {
+  const sessionTtl = 7 * 24 * 60 * 60 * 1000; // 1 week
+  const pgStore = connectPg(session);
+  const sessionStore = new pgStore({
+    conString: process.env.DATABASE_URL,
+    createTableIfMissing: false,
+    ttl: sessionTtl,
+    tableName: "sessions",
+  });
+  return session({
+    secret: process.env.SESSION_SECRET!,
+    store: sessionStore,
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      maxAge: sessionTtl,
+    },
+  });
+}
+
 export function setupCustomAuth(app: Express) {
+  app.set("trust proxy", 1);
+  app.use(getSession());
   app.post("/api/auth/register", async (req: Request, res: Response) => {
     try {
       const parsed = registerSchema.safeParse(req.body);
