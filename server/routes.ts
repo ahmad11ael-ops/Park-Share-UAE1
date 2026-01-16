@@ -361,6 +361,44 @@ export async function registerRoutes(
     }
   });
 
+  // Verify checkout session and update subscription
+  app.post("/api/stripe/verify-session", isAuthenticated, async (req, res) => {
+    try {
+      const { sessionId } = req.body;
+      const userId = req.session.userId!;
+      const stripe = await getUncachableStripeClient();
+
+      // Retrieve the checkout session
+      const session = await stripe.checkout.sessions.retrieve(sessionId, {
+        expand: ['subscription']
+      });
+
+      if (session.payment_status !== 'paid') {
+        return res.status(400).json({ message: "Payment not completed" });
+      }
+
+      // Get the emirate from metadata
+      const emirate = session.metadata?.emirate || 'dubai';
+      
+      // Update profile with subscription tier
+      await db.update(profiles)
+        .set({ 
+          subscriptionTier: emirate,
+          stripeCustomerId: session.customer as string
+        })
+        .where(eq(profiles.userId, userId));
+
+      res.json({ 
+        success: true, 
+        subscriptionTier: emirate,
+        message: "Subscription activated successfully" 
+      });
+    } catch (error: any) {
+      console.error("Session verification error:", error);
+      res.status(500).json({ message: error.message || "Verification failed" });
+    }
+  });
+
   // Customer portal for managing subscription
   app.post("/api/stripe/portal", isAuthenticated, async (req, res) => {
     try {
