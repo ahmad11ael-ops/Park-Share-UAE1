@@ -11,7 +11,9 @@ export const profiles = pgTable("profiles", {
   id: serial("id").primaryKey(),
   userId: text("user_id").notNull().references(() => users.id),
   phoneNumber: text("phone_number"),
-  emiratesId: text("emirates_id"), // Stored securely, not displayed
+  emiratesId: text("emirates_id"), // Stored securely, not displayed publicly
+  emiratesIdVerified: boolean("emirates_id_verified").default(false), // Verification status
+  emiratesIdSubmittedAt: timestamp("emirates_id_submitted_at"), // When ID was submitted
   isOperator: boolean("is_operator").default(false), // For investment lots
   subscriptionTier: text("subscription_tier").default("free"), // free, basic, premium, operator
   subscriptionExpiry: timestamp("subscription_expiry"),
