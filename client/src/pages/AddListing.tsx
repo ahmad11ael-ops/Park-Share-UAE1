@@ -20,7 +20,23 @@ export default function AddListing() {
   const { data: profile, isLoading: profileLoading } = useProfile();
   
   // Check if user has active subscription
-  const hasActiveSubscription = profile?.subscriptionTier && profile.subscriptionTier !== "free";
+  // Individual tiers: dubai, sharjah, abudhabi, northern (paid via Stripe)
+  const individualTiers = ['dubai', 'sharjah', 'abudhabi', 'northern'];
+  const hasIndividualSubscription = profile?.subscriptionTier && individualTiers.includes(profile.subscriptionTier);
+  
+  // Operators must be verified AND have operator tier
+  const isVerifiedOperator = profile?.subscriptionTier === 'operator' && 
+                              profile?.isOperator === true && 
+                              profile?.operatorVerified === true;
+  
+  // For individual subscriptions, expiry date MUST be set and not expired
+  // This prevents bypassing subscription by having a tier without proper Stripe subscription
+  const isActiveIndividual = hasIndividualSubscription && 
+    profile?.subscriptionExpiry && 
+    new Date(profile.subscriptionExpiry) > new Date();
+  
+  // Must have either active individual subscription OR be verified operator
+  const hasActiveSubscription = isActiveIndividual || isVerifiedOperator;
 
   const [form, setForm] = useState({
     title: "",

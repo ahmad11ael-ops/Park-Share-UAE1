@@ -137,8 +137,35 @@ export async function registerRoutes(
 
   app.post(api.listings.create.path, isAuthenticated, async (req, res) => {
     try {
-      const input = api.listings.create.input.parse(req.body);
       const userId = req.session.userId!;
+      
+      // Check if user has an active subscription
+      const profile = await storage.getProfile(userId);
+      
+      // Individual subscription tiers (paid via Stripe)
+      const individualTiers = ['dubai', 'sharjah', 'abudhabi', 'northern'];
+      const hasIndividualSubscription = profile?.subscriptionTier && individualTiers.includes(profile.subscriptionTier);
+      
+      // Operators must be verified AND have operator tier
+      const isVerifiedOperator = profile?.subscriptionTier === 'operator' && 
+                                  profile?.isOperator === true && 
+                                  profile?.operatorVerified === true;
+      
+      // For individual subscriptions, expiry date MUST be set and not expired
+      // This prevents bypassing subscription by having a tier without proper Stripe subscription
+      const isActiveIndividual = hasIndividualSubscription && 
+        profile?.subscriptionExpiry && // Expiry must be set
+        new Date(profile.subscriptionExpiry) > new Date(); // Not expired
+      
+      // Must have either active individual subscription OR be verified operator
+      if (!isActiveIndividual && !isVerifiedOperator) {
+        return res.status(403).json({ 
+          message: "Active subscription required to add listings. Please subscribe first.",
+          code: "SUBSCRIPTION_REQUIRED"
+        });
+      }
+      
+      const input = api.listings.create.input.parse(req.body);
 
       const listing = await storage.createListing({
         ...input,

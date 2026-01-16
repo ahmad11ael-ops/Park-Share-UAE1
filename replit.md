@@ -94,6 +94,13 @@ Then scan the QR code with Expo Go app on your device.
 - **Integration**: `stripe-replit-sync` package for webhook management
 - **Webhook Handling**: Automatic schema sync and managed webhooks
 
+### Subscription Enforcement
+- **Listing Creation**: Only users with valid subscriptions can add listings
+- **Individual Tiers**: dubai, sharjah, abudhabi, northern - requires subscriptionExpiry set and not expired
+- **Operators**: Must have isOperator=true, operatorVerified=true, AND subscriptionTier='operator'
+- **Server-side Check**: POST /api/listings validates subscription before allowing creation
+- **Frontend Check**: AddListing.tsx shows subscription-required message if not subscribed
+
 ## External Dependencies
 
 ### Third-Party Services
