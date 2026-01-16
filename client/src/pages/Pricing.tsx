@@ -267,6 +267,54 @@ export default function Pricing() {
           </div>
         )}
 
+        {/* Payment Methods */}
+        <div className="text-center mb-6">
+          <p className="text-slate-600 text-sm mb-3">
+            {language === 'ar' ? 'طرق الدفع المقبولة:' : 'Accepted payment methods:'}
+          </p>
+          <div className="flex items-center justify-center gap-4 flex-wrap">
+            <div className="flex items-center gap-2 bg-slate-100 px-3 py-2 rounded-lg">
+              <svg className="w-8 h-5" viewBox="0 0 32 20" fill="none">
+                <rect width="32" height="20" rx="2" fill="#1A1F71"/>
+                <text x="16" y="13" textAnchor="middle" fill="white" fontSize="8" fontWeight="bold">VISA</text>
+              </svg>
+              <span className="text-xs text-slate-600">Visa</span>
+            </div>
+            <div className="flex items-center gap-2 bg-slate-100 px-3 py-2 rounded-lg">
+              <svg className="w-8 h-5" viewBox="0 0 32 20" fill="none">
+                <rect width="32" height="20" rx="2" fill="#EB001B"/>
+                <circle cx="12" cy="10" r="6" fill="#EB001B"/>
+                <circle cx="20" cy="10" r="6" fill="#F79E1B"/>
+                <path d="M16 5.5a6 6 0 010 9" fill="#FF5F00"/>
+              </svg>
+              <span className="text-xs text-slate-600">Mastercard</span>
+            </div>
+            <div className="flex items-center gap-2 bg-slate-100 px-3 py-2 rounded-lg">
+              <svg className="w-5 h-5" viewBox="0 0 20 20" fill="none">
+                <rect width="20" height="20" rx="4" fill="black"/>
+                <path d="M10 4L6 10H9V16L14 10H11L10 4Z" fill="white"/>
+              </svg>
+              <span className="text-xs text-slate-600">Apple Pay</span>
+            </div>
+            <div className="flex items-center gap-2 bg-slate-100 px-3 py-2 rounded-lg">
+              <svg className="w-5 h-5" viewBox="0 0 20 20" fill="none">
+                <rect width="20" height="20" rx="4" fill="#4285F4"/>
+                <text x="10" y="13" textAnchor="middle" fill="white" fontSize="7" fontWeight="bold">G</text>
+              </svg>
+              <span className="text-xs text-slate-600">Google Pay</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Auto-renewal notice */}
+        <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 text-center mb-6">
+          <p className="text-amber-800 text-sm">
+            {language === 'ar' 
+              ? '⚡ الاشتراكات تتجدد تلقائياً كل شهر حتى الإلغاء. يمكنك إلغاء اشتراكك في أي وقت من صفحة الملف الشخصي.'
+              : '⚡ Subscriptions auto-renew monthly until canceled. You can cancel anytime from your Profile page.'}
+          </p>
+        </div>
+
         {/* Additional Info */}
         <div className="text-center text-slate-500 text-sm">
           <p className="mb-2">

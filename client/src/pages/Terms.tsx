@@ -112,6 +112,14 @@ We do not warrant that the platform will be uninterrupted, secure, or error-free
 • Subscription payments go directly to ParkShare UAE and are non-refundable
 • Subscriptions enable parking space owners to list their spaces on the platform
 • ParkShare UAE provides only the listing and connection service
+• Accepted payment methods: Credit/Debit Cards, Apple Pay, Google Pay, Samsung Pay
+
+AUTO-RENEWAL:
+• All subscriptions automatically renew at the end of each billing period
+• Subscriptions will continue to renew until canceled by you
+• You may cancel your subscription at any time through the Manage Subscription feature
+• Cancellation takes effect at the end of the current billing period
+• No refunds will be provided for partial billing periods
 
 RENTAL PAYMENTS (Between Owner and Renter):
 • All rental payments for parking usage are made directly between owners and renters in cash
@@ -248,6 +256,14 @@ ParkShare UAE هي منصة سوق نظير إلى نظير تربط أصحاب 
 • تذهب مدفوعات الاشتراك مباشرة إلى ParkShare UAE وهي غير قابلة للاسترداد
 • تمكّن الاشتراكات أصحاب مواقف السيارات من إدراج مواقفهم على المنصة
 • ParkShare UAE تقدم خدمة الإدراج والربط فقط
+• طرق الدفع المقبولة: بطاقات الائتمان/الخصم، Apple Pay، Google Pay، Samsung Pay
+
+التجديد التلقائي:
+• جميع الاشتراكات تتجدد تلقائياً في نهاية كل فترة فوترة
+• ستستمر الاشتراكات في التجديد حتى يتم إلغاؤها من قبلك
+• يمكنك إلغاء اشتراكك في أي وقت من خلال ميزة إدارة الاشتراك
+• يسري الإلغاء في نهاية فترة الفوترة الحالية
+• لن يتم تقديم أي استردادات لفترات الفوترة الجزئية
 
 مدفوعات الإيجار (بين المالك والمستأجر):
 • جميع مدفوعات الإيجار لاستخدام مواقف السيارات تتم مباشرة بين الملاك والمستأجرين نقداً

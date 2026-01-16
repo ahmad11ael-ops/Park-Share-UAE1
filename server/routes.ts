@@ -345,12 +345,13 @@ export async function registerRoutes(
       const baseUrl = `https://${req.get("host")}`;
       const session = await stripe.checkout.sessions.create({
         customer: customerId,
-        payment_method_types: ["card"],
         line_items: [{ price: priceId, quantity: 1 }],
         mode: "subscription",
         success_url: `${baseUrl}/subscription/success?session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${baseUrl}/pricing`,
         metadata: { emirate },
+        payment_method_collection: "always",
+        allow_promotion_codes: true,
       });
 
       res.json({ url: session.url });
