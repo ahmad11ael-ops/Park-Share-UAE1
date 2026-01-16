@@ -61,7 +61,7 @@ Then scan the QR code with Expo Go app on your device.
 **Key Backend Patterns:**
 - Storage abstraction layer (`IStorage` interface in `server/storage.ts`)
 - Centralized route definitions in `shared/routes.ts` with input/output schemas
-- Authentication middleware via Replit Auth integration
+- Custom authentication middleware via `server/auth.ts`
 
 ### Data Storage
 - **Database**: PostgreSQL via Drizzle ORM
@@ -69,7 +69,7 @@ Then scan the QR code with Expo Go app on your device.
 - **Migrations**: Drizzle Kit with `db:push` command
 
 **Core Tables:**
-- `users` - Authentication and basic user info (Replit Auth managed)
+- `users` - User credentials (email, hashed password, name, phone)
 - `sessions` - Session storage for auth
 - `profiles` - Extended user data (phone, subscription tier, ratings)
 - `parking_listings` - Parking space details with geolocation
@@ -77,11 +77,16 @@ Then scan the QR code with Expo Go app on your device.
 - `reviews` - User reviews and ratings
 
 ### Authentication
-- **Provider**: Replit Auth (OpenID Connect)
+- **Provider**: Custom email/password authentication
+- **Password Hashing**: bcryptjs with 10 salt rounds
 - **Session Store**: PostgreSQL via connect-pg-simple
-- **Pattern**: Passport.js with OIDC strategy
-- **Protected Routes**: `isAuthenticated` middleware for API endpoints
-- **Mobile**: expo-auth-session with PKCE flow
+- **Pattern**: Express-session with custom middleware
+- **Protected Routes**: `isAuthenticated` middleware checks `req.session.userId`
+- **API Endpoints**:
+  - `POST /api/auth/register` - Create new user account
+  - `POST /api/auth/login` - Authenticate user
+  - `POST /api/auth/logout` - End session
+  - `GET /api/auth/me` - Get current user
 
 ### Payment Processing
 - **Provider**: Stripe (via Replit Stripe connector)
