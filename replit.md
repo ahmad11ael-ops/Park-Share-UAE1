@@ -118,7 +118,19 @@ Then scan the QR code with Expo Go app on your device.
 
 ## Recent Changes (January 2026)
 
-### Mobile App (NEW)
+### Booking Approval & Owner Contact (NEW)
+- **Approval Workflow**: Bookings now require owner approval (pending → approved/rejected)
+- **Owner Contact**: Renters can view and call owner's phone number to confirm bookings
+- **Owner Dashboard**: New "Booking Requests" tab for owners to manage incoming requests
+- **API Endpoints**: `/api/bookings/owner`, `/api/bookings/:id/status`, `/api/listings/:id/owner-contact`
+
+### Bilingual Support (EN/AR) (NEW)
+- **Arabic Language**: Full Arabic translation with RTL layout support
+- **Language Switcher**: Globe icon in header toggles between English and Arabic
+- **i18n System**: React Context-based with localStorage persistence
+- **RTL Layout**: Automatic direction change when Arabic is selected
+
+### Mobile App
 - **React Native + Expo**: Complete mobile app implementation
 - **Screens**: Home (map), Bookings, Pricing, Profile, Login, Add Listing
 - **Maps**: react-native-maps with price markers
