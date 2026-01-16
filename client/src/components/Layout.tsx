@@ -18,12 +18,15 @@ export function Layout({ children }: { children: ReactNode }) {
     document.documentElement.dir = isRTL ? 'rtl' : 'ltr';
   }, [isRTL]);
 
-  const isOperator = profile?.subscriptionTier === 'operator';
+  // Operator dashboard only for verified operators
+  const isVerifiedOperator = profile?.subscriptionTier === 'operator' && 
+                              profile?.isOperator === true && 
+                              profile?.operatorVerified === true;
 
   const navItems = [
     { href: "/", label: t('home'), icon: MapIcon, testId: "nav-explore" },
     { href: "/bookings", label: t('bookings'), icon: Calendar, testId: "nav-bookings" },
-    ...(isOperator ? [{ href: "/operator", label: language === 'ar' ? 'لوحة التحكم' : 'Dashboard', icon: Building2, testId: "nav-operator" }] : []),
+    ...(isVerifiedOperator ? [{ href: "/operator", label: language === 'ar' ? 'لوحة التحكم' : 'Dashboard', icon: Building2, testId: "nav-operator" }] : []),
     { href: "/pricing", label: t('pricing'), icon: DollarSign, testId: "nav-pricing" },
     { href: "/profile", label: t('profile'), icon: User, testId: "nav-profile" },
   ];
