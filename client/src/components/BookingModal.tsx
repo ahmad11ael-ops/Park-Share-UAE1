@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Listing } from "@shared/schema";
@@ -87,6 +87,8 @@ export function BookingModal({ listing, isOpen, onClose }: BookingModalProps) {
       <DialogContent className={`sm:max-w-md bg-white rounded-2xl border-none shadow-2xl p-0 overflow-hidden ${isRTL ? 'rtl' : 'ltr'}`}>
         {isSuccess && bookingResult ? (
           <div className="p-8 flex flex-col items-center justify-center text-center space-y-4">
+            <DialogTitle className="sr-only">{t('bookingRequest')}</DialogTitle>
+            <DialogDescription className="sr-only">{t('bookingCreated')}</DialogDescription>
             <div className="w-16 h-16 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mb-2">
               <Clock className="w-8 h-8" />
             </div>
@@ -142,7 +144,7 @@ export function BookingModal({ listing, isOpen, onClose }: BookingModalProps) {
                 <DialogTitle className="text-2xl font-display">
                   {t('bookThisSpot')}
                 </DialogTitle>
-                <p className="text-primary-foreground/80 text-sm mt-1">{listing.title}</p>
+                <DialogDescription className="text-primary-foreground/80 text-sm mt-1">{listing.title}</DialogDescription>
               </DialogHeader>
             </div>
             
