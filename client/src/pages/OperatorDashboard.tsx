@@ -13,14 +13,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { 
   Building2, BarChart3, Tag, MapPin, Calendar, Percent, 
   DollarSign, Plus, Loader2, Trash2, Edit, Clock, CheckCircle2,
-  AlertCircle, TrendingUp, Users
+  AlertCircle, TrendingUp, Users, Phone, XCircle, Check
 } from "lucide-react";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation, useLanguage } from "@/lib/i18n";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Link } from "wouter";
-import type { Listing, SpecialOffer } from "@shared/schema";
+import type { Listing, SpecialOffer, Booking } from "@shared/schema";
 
 interface OperatorStats {
   totalListings: number;
@@ -65,6 +65,27 @@ export default function OperatorDashboard() {
     enabled: profile?.subscriptionTier === 'operator'
   });
 
+  // Fetch operator's bookings (for booking management)
+  const { data: operatorBookings, isLoading: bookingsLoading } = useQuery<(Booking & { listing: Listing | null })[]>({
+    queryKey: ['/api/bookings/owner'],
+    enabled: profile?.subscriptionTier === 'operator'
+  });
+
+  // Mutation to update booking status
+  const updateBookingStatusMutation = useMutation({
+    mutationFn: async ({ bookingId, status }: { bookingId: number; status: string }) => {
+      return apiRequest('PUT', `/api/bookings/${bookingId}/status`, { status });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/bookings/owner'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/operator/stats'] });
+      toast({ title: language === 'ar' ? 'تم تحديث الحجز' : 'Booking Updated' });
+    },
+    onError: () => {
+      toast({ title: language === 'ar' ? 'خطأ' : 'Error', variant: 'destructive' });
+    }
+  });
+
   const createOfferMutation = useMutation({
     mutationFn: async (offer: typeof newOffer) => {
       return apiRequest('POST', '/api/operator/offers', {
@@ -99,8 +120,23 @@ export default function OperatorDashboard() {
     }
   });
 
+  // Mutation to toggle listing availability
+  const toggleListingMutation = useMutation({
+    mutationFn: async ({ listingId, isAvailable }: { listingId: number; isAvailable: boolean }) => {
+      return apiRequest('PUT', `/api/listings/${listingId}`, { isAvailable });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/operator/listings'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/listings'] });
+      toast({ title: language === 'ar' ? 'تم التحديث' : 'Updated' });
+    },
+    onError: () => {
+      toast({ title: language === 'ar' ? 'خطأ' : 'Error', variant: 'destructive' });
+    }
+  });
+
   if (profileLoading) {
-    return <div className="flex justify-center p-12"><Loader2 className="animate-spin w-8 h-8 text-primary" /></div>;
+    return <div className="flex justify-center p-12"><Loader2 className="animate-spin w-8 h-8 text-slate-400" /></div>;
   }
 
   if (profile?.subscriptionTier !== 'operator') {
@@ -129,7 +165,7 @@ export default function OperatorDashboard() {
       <div className="flex items-center justify-between mb-8">
         <div>
           <h1 className="text-3xl font-bold text-slate-900 flex items-center gap-3">
-            <Building2 className="w-8 h-8 text-primary" />
+            <Building2 className="w-8 h-8 text-teal-600" />
             {language === 'ar' ? 'لوحة تحكم المشغل' : 'Operator Dashboard'}
           </h1>
           <p className="text-slate-600 mt-1">
@@ -158,7 +194,7 @@ export default function OperatorDashboard() {
                 <p className="text-sm text-slate-500">{language === 'ar' ? 'إجمالي المواقف' : 'Total Listings'}</p>
                 <p className="text-3xl font-bold text-slate-900">{stats?.totalListings || 0}</p>
               </div>
-              <MapPin className="w-10 h-10 text-primary/20" />
+              <MapPin className="w-10 h-10 text-teal-200" />
             </div>
           </CardContent>
         </Card>
@@ -198,21 +234,152 @@ export default function OperatorDashboard() {
       </div>
 
       {/* Tabs */}
-      <Tabs defaultValue="listings" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-3 max-w-md">
+      <Tabs defaultValue="bookings" className="space-y-6">
+        <TabsList className="grid w-full grid-cols-4 max-w-lg">
+          <TabsTrigger value="bookings" data-testid="tab-bookings">
+            <Calendar className="w-4 h-4 mr-1" />
+            {language === 'ar' ? 'الحجوزات' : 'Bookings'}
+          </TabsTrigger>
           <TabsTrigger value="listings" data-testid="tab-listings">
-            <MapPin className="w-4 h-4 mr-2" />
+            <MapPin className="w-4 h-4 mr-1" />
             {language === 'ar' ? 'المواقف' : 'Listings'}
           </TabsTrigger>
           <TabsTrigger value="offers" data-testid="tab-offers">
-            <Tag className="w-4 h-4 mr-2" />
+            <Tag className="w-4 h-4 mr-1" />
             {language === 'ar' ? 'العروض' : 'Offers'}
           </TabsTrigger>
           <TabsTrigger value="analytics" data-testid="tab-analytics">
-            <BarChart3 className="w-4 h-4 mr-2" />
+            <BarChart3 className="w-4 h-4 mr-1" />
             {language === 'ar' ? 'التحليلات' : 'Analytics'}
           </TabsTrigger>
         </TabsList>
+
+        {/* Bookings Tab */}
+        <TabsContent value="bookings">
+          <Card>
+            <CardHeader>
+              <CardTitle>{language === 'ar' ? 'إدارة الحجوزات' : 'Booking Management'}</CardTitle>
+              <CardDescription>
+                {language === 'ar' ? 'الموافقة على أو رفض طلبات الحجز' : 'Approve or reject booking requests'}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {bookingsLoading ? (
+                <div className="flex justify-center py-8"><Loader2 className="animate-spin" /></div>
+              ) : !operatorBookings || operatorBookings.length === 0 ? (
+                <div className="text-center py-8 text-slate-500">
+                  <Calendar className="w-12 h-12 mx-auto text-slate-300 mb-2" />
+                  {language === 'ar' ? 'لا توجد حجوزات بعد' : 'No bookings yet'}
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {/* Pending Bookings Section */}
+                  {operatorBookings.filter(b => b.status === 'pending').length > 0 && (
+                    <div>
+                      <h3 className="font-semibold text-orange-600 mb-3 flex items-center gap-2">
+                        <Clock className="w-4 h-4" />
+                        {language === 'ar' ? 'طلبات معلقة' : 'Pending Requests'} ({operatorBookings.filter(b => b.status === 'pending').length})
+                      </h3>
+                      <div className="space-y-3">
+                        {operatorBookings.filter(b => b.status === 'pending').map((booking) => (
+                          <div key={booking.id} className="border-2 border-orange-200 rounded-lg p-4 bg-orange-50" data-testid={`booking-pending-${booking.id}`}>
+                            <div className="flex items-start justify-between">
+                              <div>
+                                <h4 className="font-semibold">{booking.listing?.title || (language === 'ar' ? 'موقف محذوف' : 'Deleted Listing')}</h4>
+                                <p className="text-sm text-slate-600">{booking.listing?.address}</p>
+                                <div className="mt-2 text-sm text-slate-500">
+                                  <span>{new Date(booking.startTime).toLocaleDateString()}</span>
+                                  <span className="mx-2">•</span>
+                                  <span className="font-semibold text-green-600">AED {booking.totalPrice}</span>
+                                </div>
+                              </div>
+                              <div className="flex gap-2">
+                                <Button 
+                                  size="sm" 
+                                  className="bg-green-600"
+                                  onClick={() => updateBookingStatusMutation.mutate({ bookingId: booking.id, status: 'approved' })}
+                                  disabled={updateBookingStatusMutation.isPending}
+                                  data-testid={`button-approve-${booking.id}`}
+                                >
+                                  <Check className="w-4 h-4 mr-1" />
+                                  {language === 'ar' ? 'قبول' : 'Approve'}
+                                </Button>
+                                <Button 
+                                  size="sm" 
+                                  variant="destructive"
+                                  onClick={() => updateBookingStatusMutation.mutate({ bookingId: booking.id, status: 'rejected' })}
+                                  disabled={updateBookingStatusMutation.isPending}
+                                  data-testid={`button-reject-${booking.id}`}
+                                >
+                                  <XCircle className="w-4 h-4 mr-1" />
+                                  {language === 'ar' ? 'رفض' : 'Reject'}
+                                </Button>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Approved Bookings Section */}
+                  {operatorBookings.filter(b => b.status === 'approved').length > 0 && (
+                    <div>
+                      <h3 className="font-semibold text-green-600 mb-3 flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4" />
+                        {language === 'ar' ? 'حجوزات مقبولة' : 'Approved Bookings'} ({operatorBookings.filter(b => b.status === 'approved').length})
+                      </h3>
+                      <div className="space-y-2">
+                        {operatorBookings.filter(b => b.status === 'approved').slice(0, 5).map((booking) => (
+                          <div key={booking.id} className="border rounded-lg p-3 bg-green-50/50" data-testid={`booking-approved-${booking.id}`}>
+                            <div className="flex items-center justify-between">
+                              <div>
+                                <h4 className="font-medium text-sm">{booking.listing?.title}</h4>
+                                <p className="text-xs text-slate-500">
+                                  {new Date(booking.startTime).toLocaleDateString()} • AED {booking.totalPrice}
+                                </p>
+                              </div>
+                              <Badge className="bg-green-100 text-green-700">{language === 'ar' ? 'مقبول' : 'Approved'}</Badge>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Recent Bookings (all statuses) */}
+                  <div className="pt-4 border-t">
+                    <h3 className="font-semibold text-slate-700 mb-3">
+                      {language === 'ar' ? 'جميع الحجوزات' : 'All Bookings'} ({operatorBookings.length})
+                    </h3>
+                    <div className="space-y-2 max-h-64 overflow-y-auto">
+                      {operatorBookings.slice(0, 10).map((booking) => (
+                        <div key={booking.id} className="flex items-center justify-between p-2 border rounded text-sm">
+                          <div>
+                            <span className="font-medium">{booking.listing?.title}</span>
+                            <span className="text-slate-400 mx-2">•</span>
+                            <span className="text-slate-500">{new Date(booking.startTime).toLocaleDateString()}</span>
+                          </div>
+                          <Badge className={
+                            booking.status === 'approved' ? 'bg-green-100 text-green-700' :
+                            booking.status === 'pending' ? 'bg-orange-100 text-orange-700' :
+                            booking.status === 'rejected' ? 'bg-red-100 text-red-700' :
+                            'bg-slate-100 text-slate-600'
+                          }>
+                            {booking.status === 'approved' ? (language === 'ar' ? 'مقبول' : 'Approved') :
+                             booking.status === 'pending' ? (language === 'ar' ? 'معلق' : 'Pending') :
+                             booking.status === 'rejected' ? (language === 'ar' ? 'مرفوض' : 'Rejected') :
+                             booking.status}
+                          </Badge>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
 
         {/* Listings Tab */}
         <TabsContent value="listings">
@@ -261,7 +428,18 @@ export default function OperatorDashboard() {
                           </div>
                         </div>
                       </div>
-                      <div className="flex gap-2">
+                      <div className="flex items-center gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => toggleListingMutation.mutate({ listingId: listing.id, isAvailable: !listing.isAvailable })}
+                          disabled={toggleListingMutation.isPending}
+                          data-testid={`button-toggle-listing-${listing.id}`}
+                        >
+                          {listing.isAvailable 
+                            ? (language === 'ar' ? 'تعطيل' : 'Disable') 
+                            : (language === 'ar' ? 'تفعيل' : 'Enable')}
+                        </Button>
                         <Badge className={listing.isAvailable ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}>
                           {listing.isAvailable ? (language === 'ar' ? 'متاح' : 'Available') : (language === 'ar' ? 'محجوز' : 'Occupied')}
                         </Badge>
@@ -286,7 +464,7 @@ export default function OperatorDashboard() {
               </div>
               <Dialog open={showOfferDialog} onOpenChange={setShowOfferDialog}>
                 <DialogTrigger asChild>
-                  <Button className="bg-coral-orange hover:bg-coral-orange/90" data-testid="button-create-offer">
+                  <Button className="bg-coral-orange" data-testid="button-create-offer">
                     <Plus className="w-4 h-4 mr-2" />
                     {language === 'ar' ? 'إنشاء عرض' : 'Create Offer'}
                   </Button>
@@ -434,7 +612,7 @@ export default function OperatorDashboard() {
                         <div className="flex items-center gap-4 text-sm">
                           <div className="flex items-center gap-1">
                             {offer.discountType === 'percentage' ? <Percent className="w-4 h-4" /> : <DollarSign className="w-4 h-4" />}
-                            <span className="font-bold text-primary">
+                            <span className="font-bold text-green-600">
                               {offer.discountValue}{offer.discountType === 'percentage' ? '%' : ' AED'}
                             </span>
                           </div>
@@ -446,9 +624,8 @@ export default function OperatorDashboard() {
                       </CardContent>
                       <CardFooter className="pt-2">
                         <Button 
-                          variant="ghost" 
+                          variant="destructive" 
                           size="sm" 
-                          className="text-red-500 hover:text-red-700"
                           onClick={() => deleteOfferMutation.mutate(offer.id)}
                           data-testid={`button-delete-offer-${offer.id}`}
                         >
@@ -466,27 +643,134 @@ export default function OperatorDashboard() {
 
         {/* Analytics Tab */}
         <TabsContent value="analytics">
-          <Card>
-            <CardHeader>
-              <CardTitle>{language === 'ar' ? 'تحليلات الأداء' : 'Performance Analytics'}</CardTitle>
-              <CardDescription>
-                {language === 'ar' ? 'نظرة عامة على أداء منشأتك' : 'Overview of your facility performance'}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="text-center py-12 text-slate-500">
-                <BarChart3 className="w-16 h-16 mx-auto text-slate-300 mb-4" />
-                <p className="text-lg font-medium mb-2">
-                  {language === 'ar' ? 'التحليلات المتقدمة قريباً' : 'Advanced Analytics Coming Soon'}
-                </p>
-                <p className="text-sm">
-                  {language === 'ar' 
-                    ? 'سيتم إضافة رسوم بيانية تفصيلية وتقارير شهرية قريباً'
-                    : 'Detailed charts and monthly reports will be available soon'}
-                </p>
-              </div>
-            </CardContent>
-          </Card>
+          {statsLoading ? (
+            <div className="flex justify-center py-12"><Loader2 className="animate-spin w-8 h-8 text-slate-400" /></div>
+          ) : (
+          <div className="space-y-6">
+            {/* Key Metrics */}
+            <Card>
+              <CardHeader>
+                <CardTitle>{language === 'ar' ? 'مؤشرات الأداء الرئيسية' : 'Key Performance Indicators'}</CardTitle>
+                <CardDescription>
+                  {language === 'ar' ? 'نظرة عامة على أداء منشأتك' : 'Overview of your facility performance'}
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  <div className="text-center p-4 bg-slate-50 rounded-lg">
+                    <p className="text-3xl font-bold text-teal-600">{stats?.totalListings || 0}</p>
+                    <p className="text-sm text-slate-500">{language === 'ar' ? 'إجمالي المواقف' : 'Total Listings'}</p>
+                  </div>
+                  <div className="text-center p-4 bg-slate-50 rounded-lg">
+                    <p className="text-3xl font-bold text-blue-600">{stats?.totalBookings || 0}</p>
+                    <p className="text-sm text-slate-500">{language === 'ar' ? 'إجمالي الحجوزات' : 'Total Bookings'}</p>
+                  </div>
+                  <div className="text-center p-4 bg-slate-50 rounded-lg">
+                    <p className="text-3xl font-bold text-green-600">AED {stats?.revenue?.toLocaleString() || 0}</p>
+                    <p className="text-sm text-slate-500">{language === 'ar' ? 'الإيرادات' : 'Revenue'}</p>
+                  </div>
+                  <div className="text-center p-4 bg-slate-50 rounded-lg">
+                    <p className="text-3xl font-bold text-orange-500">{stats?.pendingBookings || 0}</p>
+                    <p className="text-sm text-slate-500">{language === 'ar' ? 'معلقة' : 'Pending'}</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Booking Status Distribution */}
+            <Card>
+              <CardHeader>
+                <CardTitle>{language === 'ar' ? 'توزيع حالة الحجوزات' : 'Booking Status Distribution'}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {!operatorBookings || operatorBookings.length === 0 ? (
+                  <div className="text-center py-8 text-slate-400">
+                    {language === 'ar' ? 'لا توجد بيانات بعد' : 'No data yet'}
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {/* Approved */}
+                    <div className="flex items-center gap-3">
+                      <div className="w-24 text-sm text-slate-600">{language === 'ar' ? 'مقبولة' : 'Approved'}</div>
+                      <div className="flex-1 bg-slate-100 rounded-full h-6 overflow-hidden">
+                        <div 
+                          className="h-full bg-green-500 rounded-full flex items-center justify-end px-2"
+                          style={{ width: `${Math.max((operatorBookings.filter(b => b.status === 'approved').length / operatorBookings.length) * 100, 5)}%` }}
+                        >
+                          <span className="text-xs text-white font-medium">{operatorBookings.filter(b => b.status === 'approved').length}</span>
+                        </div>
+                      </div>
+                    </div>
+                    {/* Pending */}
+                    <div className="flex items-center gap-3">
+                      <div className="w-24 text-sm text-slate-600">{language === 'ar' ? 'معلقة' : 'Pending'}</div>
+                      <div className="flex-1 bg-slate-100 rounded-full h-6 overflow-hidden">
+                        <div 
+                          className="h-full bg-orange-500 rounded-full flex items-center justify-end px-2"
+                          style={{ width: `${Math.max((operatorBookings.filter(b => b.status === 'pending').length / operatorBookings.length) * 100, 5)}%` }}
+                        >
+                          <span className="text-xs text-white font-medium">{operatorBookings.filter(b => b.status === 'pending').length}</span>
+                        </div>
+                      </div>
+                    </div>
+                    {/* Rejected */}
+                    <div className="flex items-center gap-3">
+                      <div className="w-24 text-sm text-slate-600">{language === 'ar' ? 'مرفوضة' : 'Rejected'}</div>
+                      <div className="flex-1 bg-slate-100 rounded-full h-6 overflow-hidden">
+                        <div 
+                          className="h-full bg-red-500 rounded-full flex items-center justify-end px-2"
+                          style={{ width: `${Math.max((operatorBookings.filter(b => b.status === 'rejected').length / operatorBookings.length) * 100, 5)}%` }}
+                        >
+                          <span className="text-xs text-white font-medium">{operatorBookings.filter(b => b.status === 'rejected').length}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Listings Performance */}
+            <Card>
+              <CardHeader>
+                <CardTitle>{language === 'ar' ? 'أداء المواقف' : 'Listings Performance'}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {!listings || listings.length === 0 ? (
+                  <div className="text-center py-8 text-slate-400">
+                    {language === 'ar' ? 'لا توجد مواقف بعد' : 'No listings yet'}
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {listings.slice(0, 5).map((listing) => {
+                      const listingBookings = operatorBookings?.filter(b => b.listingId === listing.id) || [];
+                      const listingRevenue = listingBookings.reduce((sum, b) => sum + (b.totalPrice || 0), 0);
+                      return (
+                        <div key={listing.id} className="flex items-center justify-between p-3 border rounded-lg">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded bg-slate-100 overflow-hidden">
+                              {listing.photos?.[0] && <img src={listing.photos[0]} alt="" className="w-full h-full object-cover" />}
+                            </div>
+                            <div>
+                              <p className="font-medium text-sm">{listing.title}</p>
+                              <p className="text-xs text-slate-500">{listingBookings.length} {language === 'ar' ? 'حجز' : 'bookings'}</p>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <p className="font-semibold text-green-600">AED {listingRevenue.toLocaleString()}</p>
+                            <Badge className={listing.isAvailable ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'} variant="outline">
+                              {listing.isAvailable ? (language === 'ar' ? 'متاح' : 'Available') : (language === 'ar' ? 'مشغول' : 'Occupied')}
+                            </Badge>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+          )}
         </TabsContent>
       </Tabs>
     </div>
