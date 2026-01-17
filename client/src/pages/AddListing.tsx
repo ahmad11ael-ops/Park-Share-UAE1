@@ -50,6 +50,34 @@ export default function AddListing() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    
+    if (!form.title.trim()) {
+      toast({
+        title: t('error'),
+        description: language === 'ar' ? 'يرجى إدخال عنوان الإعلان' : 'Please enter a listing title',
+        variant: 'destructive'
+      });
+      return;
+    }
+    
+    if (!form.address.trim()) {
+      toast({
+        title: t('error'),
+        description: language === 'ar' ? 'يرجى إدخال العنوان' : 'Please enter an address',
+        variant: 'destructive'
+      });
+      return;
+    }
+    
+    if (!form.priceHourly || Number(form.priceHourly) <= 0) {
+      toast({
+        title: t('error'),
+        description: language === 'ar' ? 'يرجى إدخال سعر صحيح' : 'Please enter a valid price',
+        variant: 'destructive'
+      });
+      return;
+    }
+    
     createListing({
       ...form,
       priceHourly: Number(form.priceHourly),
@@ -65,6 +93,27 @@ export default function AddListing() {
         toast({ title: t('listingSuccess'), description: t('listingSuccessDesc') });
         setLocation("/");
       },
+      onError: (error: any) => {
+        console.error('Listing creation error:', error);
+        
+        let errorMessage = t('somethingWentWrong');
+        
+        if (error.message?.includes('SUBSCRIPTION_REQUIRED')) {
+          errorMessage = language === 'ar' 
+            ? 'يجب الاشتراك أولاً لإضافة مواقف'
+            : 'Active subscription required to add listings';
+        } else if (error.message?.includes('Validation')) {
+          errorMessage = language === 'ar'
+            ? 'يرجى التحقق من البيانات المدخلة'
+            : 'Please check your input data';
+        }
+        
+        toast({
+          title: t('error'),
+          description: errorMessage,
+          variant: 'destructive'
+        });
+      }
     });
   };
 

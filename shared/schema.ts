@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, boolean, timestamp, jsonb, decimal } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, jsonb, decimal, index } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -11,18 +11,22 @@ export const profiles = pgTable("profiles", {
   id: serial("id").primaryKey(),
   userId: text("user_id").notNull().references(() => users.id),
   phoneNumber: text("phone_number"),
-  isOperator: boolean("is_operator").default(false), // For licensed parking facilities
-  operatorVerified: boolean("operator_verified").default(false), // Verified by admin
-  businessName: text("business_name"), // For operators: company name
-  tradeLicense: text("trade_license"), // Municipality trade license number
-  subscriptionTier: text("subscription_tier").default("free"), // free, dubai, sharjah, abudhabi, operator
+  isOperator: boolean("is_operator").default(false),
+  operatorVerified: boolean("operator_verified").default(false),
+  businessName: text("business_name"),
+  tradeLicense: text("trade_license"),
+  subscriptionTier: text("subscription_tier").default("free"),
   subscriptionExpiry: timestamp("subscription_expiry"),
   stripeCustomerId: text("stripe_customer_id"),
   stripeSubscriptionId: text("stripe_subscription_id"),
   rating: decimal("rating", { precision: 3, scale: 2 }).default("5.00"),
   reviewsCount: integer("reviews_count").default(0),
   bio: text("bio"),
-});
+}, (table) => ({
+  userIdx: index("profile_user_idx").on(table.userId),
+  tierIdx: index("profile_tier_idx").on(table.subscriptionTier),
+  operatorIdx: index("profile_operator_idx").on(table.isOperator, table.operatorVerified),
+}));
 
 export const profilesRelations = relations(profiles, ({ one }) => ({
   user: one(users, {
@@ -35,26 +39,28 @@ export const profilesRelations = relations(profiles, ({ one }) => ({
 export const parkingListings = pgTable("parking_listings", {
   id: serial("id").primaryKey(),
   ownerId: text("owner_id").notNull().references(() => users.id),
-  title: text("title").notNull(), // e.g., "Covered Parking in Marina"
+  title: text("title").notNull(),
   description: text("description").notNull(),
   address: text("address").notNull(),
-  city: text("city").notNull(), // Dubai, Sharjah, etc.
+  city: text("city").notNull(),
   latitude: decimal("latitude").notNull(),
   longitude: decimal("longitude").notNull(),
-  type: text("type").notNull(), // Covered, Open-air, Basement
-  size: text("size").notNull(), // Compact, Standard, Large
-  
-  // Pricing
-  priceHourly: integer("price_hourly"), // in AED
+  type: text("type").notNull(),
+  size: text("size").notNull(),
+  priceHourly: integer("price_hourly"),
   priceDaily: integer("price_daily"),
   priceMonthly: integer("price_monthly"),
-  
-  features: jsonb("features").$type<string[]>(), // ["CCTV", "24/7 Access", "EV Charging"]
-  photos: jsonb("photos").$type<string[]>(), // URLs
-  
+  features: jsonb("features").$type<string[]>(),
+  photos: jsonb("photos").$type<string[]>(),
   isAvailable: boolean("is_available").default(true),
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (table) => ({
+  cityIdx: index("parking_city_idx").on(table.city),
+  ownerIdx: index("parking_owner_idx").on(table.ownerId),
+  availableIdx: index("parking_available_idx").on(table.isAvailable),
+  locationIdx: index("parking_location_idx").on(table.latitude, table.longitude),
+  priceIdx: index("parking_price_idx").on(table.priceHourly),
+}));
 
 export const parkingListingsRelations = relations(parkingListings, ({ one, many }) => ({
   owner: one(users, {
@@ -69,17 +75,20 @@ export const bookings = pgTable("bookings", {
   id: serial("id").primaryKey(),
   listingId: integer("listing_id").notNull().references(() => parkingListings.id),
   renterId: text("renter_id").notNull().references(() => users.id),
-  ownerId: text("owner_id").notNull().references(() => users.id), // Denormalized for easy queries
-  
+  ownerId: text("owner_id").notNull().references(() => users.id),
   startTime: timestamp("start_time").notNull(),
   endTime: timestamp("end_time").notNull(),
-  totalPrice: integer("total_price").notNull(), // in AED
-  
-  status: text("status").notNull().default("pending"), // pending, approved, rejected, completed, cancelled
-  paymentStatus: text("payment_status").default("pending_cash"), // cash_pending, paid_cash
-  
+  totalPrice: integer("total_price").notNull(),
+  status: text("status").notNull().default("pending"),
+  paymentStatus: text("payment_status").default("pending_cash"),
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (table) => ({
+  renterIdx: index("booking_renter_idx").on(table.renterId),
+  ownerIdx: index("booking_owner_idx").on(table.ownerId),
+  listingIdx: index("booking_listing_idx").on(table.listingId),
+  statusIdx: index("booking_status_idx").on(table.status),
+  timeIdx: index("booking_time_idx").on(table.startTime, table.endTime),
+}));
 
 export const bookingsRelations = relations(bookings, ({ one }) => ({
   listing: one(parkingListings, {

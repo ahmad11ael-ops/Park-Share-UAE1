@@ -267,6 +267,15 @@ export const translations = {
     loginFailed: 'Invalid email or password',
     passwordsDontMatch: 'Passwords do not match',
     passwordTooShort: 'Password must be at least 6 characters',
+    acceptedPaymentMethods: 'Accepted payment methods:',
+    subscriptionAutoRenews: 'Subscriptions auto-renew monthly until canceled. You can cancel anytime from your Profile page.',
+    subscriptionRequired: 'Active subscription required',
+    invalidInput: 'Invalid input data',
+    ownerWillBeNotified: 'The owner will be notified of your booking request.',
+    noPhoneProvided: 'Owner has not provided a phone number',
+    dashboard: 'Dashboard',
+    statistics: 'Statistics',
+    earnings: 'Earnings',
   },
   ar: {
     home: 'الرئيسية',
@@ -469,6 +478,15 @@ export const translations = {
     loginFailed: 'البريد الإلكتروني أو كلمة المرور غير صحيحة',
     passwordsDontMatch: 'كلمات المرور غير متطابقة',
     passwordTooShort: 'كلمة المرور يجب أن تكون 6 أحرف على الأقل',
+    acceptedPaymentMethods: 'طرق الدفع المقبولة:',
+    subscriptionAutoRenews: 'الاشتراكات تتجدد تلقائياً كل شهر حتى الإلغاء. يمكنك الإلغاء في أي وقت من صفحة الملف الشخصي.',
+    subscriptionRequired: 'اشتراك نشط مطلوب',
+    invalidInput: 'بيانات إدخال غير صالحة',
+    ownerWillBeNotified: 'سيتم إخطار المالك بطلب حجزك.',
+    noPhoneProvided: 'المالك لم يقدم رقم هاتف',
+    dashboard: 'لوحة التحكم',
+    statistics: 'الإحصائيات',
+    earnings: 'الأرباح',
   }
 };
 

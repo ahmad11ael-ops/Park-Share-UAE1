@@ -5,14 +5,50 @@ import { api } from "@shared/routes";
 import { z } from "zod";
 import { setupCustomAuth, isAuthenticated } from "./auth";
 import { db } from "./db";
-import { parkingListings, users, profiles, insertOfferSchema } from "@shared/schema";
-import { eq, sql } from "drizzle-orm";
+import { parkingListings, users, profiles, bookings, insertOfferSchema } from "@shared/schema";
+import { eq, sql, and, or } from "drizzle-orm";
 import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
+import rateLimit from 'express-rate-limit';
+
+const generalLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 100,
+  message: 'Too many requests, please try again later.',
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const bookingLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: 'Too many booking attempts, please try again later.',
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => {
+    return (req.session as any)?.userId || 'anonymous';
+  },
+  validate: { xForwardedForHeader: false }
+});
+
+const listingLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 5,
+  message: 'Too many listings created, please try again later.',
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => {
+    return (req.session as any)?.userId || 'anonymous';
+  },
+  validate: { xForwardedForHeader: false }
+});
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  // Apply general rate limiter to all API routes
+  app.use('/api', generalLimiter);
+  
   // Setup custom email/password Auth
   setupCustomAuth(app);
 
@@ -135,7 +171,7 @@ export async function registerRoutes(
     res.json(listing);
   });
 
-  app.post(api.listings.create.path, isAuthenticated, async (req, res) => {
+  app.post(api.listings.create.path, isAuthenticated, listingLimiter, async (req, res) => {
     try {
       const userId = req.session.userId!;
       
@@ -234,7 +270,7 @@ export async function registerRoutes(
     res.json(bookings);
   });
 
-  app.post(api.bookings.create.path, isAuthenticated, async (req, res) => {
+  app.post(api.bookings.create.path, isAuthenticated, bookingLimiter, async (req, res) => {
     try {
       const input = api.bookings.create.input.parse(req.body);
       const renterId = req.session.userId!;
@@ -347,18 +383,49 @@ export async function registerRoutes(
 
   // Get owner contact info for a listing
   app.get("/api/listings/:id/owner-contact", isAuthenticated, async (req, res) => {
-    const listingId = Number(req.params.id);
-    const listing = await storage.getListing(listingId);
-    if (!listing) return res.status(404).json({ message: "Listing not found" });
-    
-    const ownerProfile = await storage.getProfile(listing.ownerId);
-    const owner = await db.query.users.findFirst({ where: eq(users.id, listing.ownerId) });
-    
-    res.json({
-      name: owner ? `${owner.firstName || ''} ${owner.lastName || ''}`.trim() || 'Parking Owner' : 'Parking Owner',
-      phone: ownerProfile?.phoneNumber || null,
-      rating: ownerProfile?.rating || "5.00",
-    });
+    try {
+      const listingId = Number(req.params.id);
+      const userId = req.session.userId!;
+      
+      const listing = await storage.getListing(listingId);
+      if (!listing) {
+        return res.status(404).json({ message: "Listing not found" });
+      }
+      
+      const userBookings = await db.select()
+        .from(bookings)
+        .where(
+          and(
+            eq(bookings.listingId, listingId),
+            eq(bookings.renterId, userId),
+            or(
+              eq(bookings.status, 'approved'),
+              eq(bookings.status, 'pending')
+            )
+          )
+        )
+        .limit(1);
+      
+      if (!userBookings || userBookings.length === 0) {
+        return res.status(403).json({ 
+          message: "You must have an active booking to view owner contact information" 
+        });
+      }
+      
+      const ownerProfile = await storage.getProfile(listing.ownerId);
+      const owner = await db.query.users.findFirst({ 
+        where: eq(users.id, listing.ownerId) 
+      });
+      
+      res.json({
+        name: owner ? `${owner.firstName || ''} ${owner.lastName || ''}`.trim() || 'Parking Owner' : 'Parking Owner',
+        phone: ownerProfile?.phoneNumber || null,
+        rating: ownerProfile?.rating || "5.00",
+      });
+    } catch (error) {
+      console.error("Owner contact error:", error);
+      res.status(500).json({ message: "Failed to fetch owner contact" });
+    }
   });
 
   // PROFILES
