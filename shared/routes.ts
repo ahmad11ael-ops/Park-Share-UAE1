@@ -122,6 +122,8 @@ export const api = {
   },
 };
 
+export type CreateBookingRequest = z.infer<typeof api.bookings.create.input>;
+
 export function buildUrl(path: string, params?: Record<string, string | number>): string {
   let url = path;
   if (params) {
