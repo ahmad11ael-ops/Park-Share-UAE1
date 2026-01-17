@@ -133,6 +133,7 @@ export function BookingModal({ listing, isOpen, onClose }: BookingModalProps) {
               variant="outline" 
               onClick={onClose}
               className="w-full mt-2"
+              data-testid="button-close-booking-success"
             >
               {t('close')}
             </Button>
@@ -190,17 +191,16 @@ export function BookingModal({ listing, isOpen, onClose }: BookingModalProps) {
                 </label>
                 <div className={`flex gap-2 overflow-x-auto pb-2 no-scrollbar ${isRTL ? 'flex-row-reverse' : ''}`}>
                   {[1, 2, 4, 8, 24].map((h) => (
-                    <button
+                    <Button
                       key={h}
+                      variant={hours === h ? "default" : "secondary"}
+                      size="sm"
                       onClick={() => setHours(h)}
-                      className={`px-4 py-2 rounded-lg text-sm font-medium transition-all whitespace-nowrap ${
-                        hours === h
-                          ? "bg-primary text-white shadow-lg shadow-primary/25 scale-105"
-                          : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                      }`}
+                      className={`whitespace-nowrap ${hours === h ? "toggle-elevate toggle-elevated" : ""}`}
+                      data-testid={`button-duration-${h}`}
                     >
                       {h} {t('hours')}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </div>

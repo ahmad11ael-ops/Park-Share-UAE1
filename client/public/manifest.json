@@ -1,0 +1,27 @@
+{
+  "name": "ParkShare UAE",
+  "short_name": "ParkShare",
+  "description": "Find & rent parking spaces in UAE. The peer-to-peer parking marketplace for Dubai, Abu Dhabi & Emirates.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0D7377",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/favicon.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/favicon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["lifestyle", "navigation", "utilities"],
+  "lang": "en",
+  "dir": "auto"
+}

@@ -38,13 +38,13 @@ export class ErrorBoundary extends Component<Props, State> {
             <div className="w-20 h-20 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-6">
               <AlertTriangle className="w-10 h-10 text-red-500" />
             </div>
-            <h1 className="text-2xl font-bold text-slate-800 mb-2">
+            <h1 className="text-2xl font-bold text-slate-800 mb-2" data-testid="text-error-title">
               Something went wrong
             </h1>
-            <p className="text-slate-500 mb-6">
+            <p className="text-slate-500 mb-6" data-testid="text-error-description">
               We're sorry, but something unexpected happened. Please try refreshing the page.
             </p>
-            <Button onClick={this.handleRetry} className="gap-2">
+            <Button onClick={this.handleRetry} className="gap-2" data-testid="button-refresh-page">
               <RefreshCw className="w-4 h-4" />
               Refresh Page
             </Button>
