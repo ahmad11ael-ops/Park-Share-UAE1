@@ -7,7 +7,8 @@ import { ParkingMap } from "@/components/ParkingMap";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Search, Filter, Map as MapIcon, List, Navigation, Locate, X, MapPin, Building2, Building } from "lucide-react";
+import { Search, Filter, Map as MapIcon, List, Navigation, Locate, X, MapPin, Building2, Building, ExternalLink } from "lucide-react";
+import { SiWaze, SiGooglemaps } from "react-icons/si";
 import type { Listing } from "@shared/schema";
 import { motion, AnimatePresence } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
@@ -390,6 +391,52 @@ export default function Home() {
               mapCenter={mapCenter}
             />
             
+            {selectedLocation && !selectedListing && (
+              <motion.div 
+                initial={{ opacity: 0, y: -20 }}
+                animate={{ opacity: 1, y: 0 }}
+                className={`absolute top-4 ${isRTL ? 'left-4' : 'right-4'} bg-white rounded-xl shadow-lg border border-slate-100 overflow-hidden z-10`}
+              >
+                <div className="p-3">
+                  <div className="flex items-center gap-2 mb-2">
+                    <MapPin className="w-4 h-4 text-primary" />
+                    <span className="font-medium text-slate-800">
+                      {language === 'ar' ? selectedLocation.nameAr : selectedLocation.nameEn}
+                    </span>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="w-6 h-6"
+                      onClick={() => setSelectedLocation(null)}
+                      data-testid="button-close-location"
+                    >
+                      <X className="w-4 h-4" />
+                    </Button>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => window.open(`https://waze.com/ul?ll=${selectedLocation.lat},${selectedLocation.lng}&navigate=yes`, '_blank')}
+                      data-testid="button-location-waze"
+                    >
+                      <SiWaze className="w-4 h-4" />
+                      <span className={isRTL ? 'mr-1' : 'ml-1'}>Waze</span>
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => window.open(`https://www.google.com/maps/dir/?api=1&destination=${selectedLocation.lat},${selectedLocation.lng}`, '_blank')}
+                      data-testid="button-location-google"
+                    >
+                      <SiGooglemaps className="w-4 h-4" />
+                      <span className={isRTL ? 'mr-1' : 'ml-1'}>Google</span>
+                    </Button>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+            
             {selectedListing && (
               <motion.div 
                 initial={{ opacity: 0, y: 20 }}
@@ -402,6 +449,30 @@ export default function Home() {
                     <Badge variant="secondary" className={`${isRTL ? 'mr-2' : 'ml-2'} shrink-0`}>{selectedListing.type}</Badge>
                   </div>
                   <p className="text-sm text-slate-500 mb-3 line-clamp-1">{selectedListing.address}</p>
+                  
+                  <div className="flex gap-2 mb-3">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="flex-1"
+                      onClick={() => window.open(`https://waze.com/ul?ll=${selectedListing.latitude},${selectedListing.longitude}&navigate=yes`, '_blank')}
+                      data-testid="button-navigate-waze"
+                    >
+                      <SiWaze className="w-4 h-4" />
+                      <span className={isRTL ? 'mr-1' : 'ml-1'}>Waze</span>
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="flex-1"
+                      onClick={() => window.open(`https://www.google.com/maps/dir/?api=1&destination=${selectedListing.latitude},${selectedListing.longitude}`, '_blank')}
+                      data-testid="button-navigate-google"
+                    >
+                      <SiGooglemaps className="w-4 h-4" />
+                      <span className={isRTL ? 'mr-1' : 'ml-1'}>Google</span>
+                    </Button>
+                  </div>
+                  
                   <div className="flex justify-between items-center">
                     <div>
                       <span className="text-2xl font-bold text-primary">{t('aed')} {selectedListing.priceHourly}</span>
