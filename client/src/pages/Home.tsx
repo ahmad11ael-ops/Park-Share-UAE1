@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo, useRef, useEffect } from "react";
 import { useListings } from "@/hooks/use-listings";
 import { useAuth } from "@/hooks/use-auth";
 import { ParkingCard } from "@/components/ParkingCard";
@@ -7,11 +7,89 @@ import { ParkingMap } from "@/components/ParkingMap";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Search, Filter, Map as MapIcon, List, Navigation, Locate, X } from "lucide-react";
+import { Search, Filter, Map as MapIcon, List, Navigation, Locate, X, MapPin, Building2, Building } from "lucide-react";
 import type { Listing } from "@shared/schema";
 import { motion, AnimatePresence } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation, useLanguage } from "@/lib/i18n";
+
+// UAE Locations data with bilingual support
+const uaeLocations = [
+  // Emirates (Main Cities)
+  { nameEn: "Dubai", nameAr: "دبي", type: "emirate" },
+  { nameEn: "Abu Dhabi", nameAr: "أبوظبي", type: "emirate" },
+  { nameEn: "Sharjah", nameAr: "الشارقة", type: "emirate" },
+  { nameEn: "Ajman", nameAr: "عجمان", type: "emirate" },
+  { nameEn: "Ras Al Khaimah", nameAr: "رأس الخيمة", type: "emirate" },
+  { nameEn: "Fujairah", nameAr: "الفجيرة", type: "emirate" },
+  { nameEn: "Umm Al Quwain", nameAr: "أم القيوين", type: "emirate" },
+  
+  // Dubai Areas
+  { nameEn: "Dubai Marina", nameAr: "دبي مارينا", type: "area", emirate: "Dubai" },
+  { nameEn: "Downtown Dubai", nameAr: "وسط مدينة دبي", type: "area", emirate: "Dubai" },
+  { nameEn: "Business Bay", nameAr: "الخليج التجاري", type: "area", emirate: "Dubai" },
+  { nameEn: "Jumeirah Beach Residence (JBR)", nameAr: "جميرا بيتش ريزيدنس", type: "area", emirate: "Dubai" },
+  { nameEn: "Palm Jumeirah", nameAr: "نخلة جميرا", type: "area", emirate: "Dubai" },
+  { nameEn: "Jumeirah Lakes Towers (JLT)", nameAr: "أبراج بحيرات جميرا", type: "area", emirate: "Dubai" },
+  { nameEn: "DIFC", nameAr: "مركز دبي المالي العالمي", type: "area", emirate: "Dubai" },
+  { nameEn: "Deira", nameAr: "ديرة", type: "area", emirate: "Dubai" },
+  { nameEn: "Bur Dubai", nameAr: "بر دبي", type: "area", emirate: "Dubai" },
+  { nameEn: "Al Barsha", nameAr: "البرشاء", type: "area", emirate: "Dubai" },
+  { nameEn: "Al Quoz", nameAr: "القوز", type: "area", emirate: "Dubai" },
+  { nameEn: "Dubai Silicon Oasis", nameAr: "واحة دبي للسيليكون", type: "area", emirate: "Dubai" },
+  { nameEn: "Dubai Sports City", nameAr: "مدينة دبي الرياضية", type: "area", emirate: "Dubai" },
+  { nameEn: "Motor City", nameAr: "موتور سيتي", type: "area", emirate: "Dubai" },
+  { nameEn: "Arabian Ranches", nameAr: "المرابع العربية", type: "area", emirate: "Dubai" },
+  { nameEn: "Dubai Hills", nameAr: "دبي هيلز", type: "area", emirate: "Dubai" },
+  { nameEn: "City Walk", nameAr: "سيتي ووك", type: "area", emirate: "Dubai" },
+  { nameEn: "Al Nahda Dubai", nameAr: "النهضة دبي", type: "area", emirate: "Dubai" },
+  { nameEn: "Al Karama", nameAr: "الكرامة", type: "area", emirate: "Dubai" },
+  { nameEn: "International City", nameAr: "المدينة العالمية", type: "area", emirate: "Dubai" },
+  { nameEn: "Dubai Investment Park", nameAr: "مجمع دبي للاستثمار", type: "area", emirate: "Dubai" },
+  { nameEn: "Jebel Ali", nameAr: "جبل علي", type: "area", emirate: "Dubai" },
+  
+  // Abu Dhabi Areas
+  { nameEn: "Al Reem Island", nameAr: "جزيرة الريم", type: "area", emirate: "Abu Dhabi" },
+  { nameEn: "Yas Island", nameAr: "جزيرة ياس", type: "area", emirate: "Abu Dhabi" },
+  { nameEn: "Saadiyat Island", nameAr: "جزيرة السعديات", type: "area", emirate: "Abu Dhabi" },
+  { nameEn: "Al Maryah Island", nameAr: "جزيرة المارية", type: "area", emirate: "Abu Dhabi" },
+  { nameEn: "Corniche", nameAr: "الكورنيش", type: "area", emirate: "Abu Dhabi" },
+  { nameEn: "Khalifa City", nameAr: "مدينة خليفة", type: "area", emirate: "Abu Dhabi" },
+  { nameEn: "Al Khalidiya", nameAr: "الخالدية", type: "area", emirate: "Abu Dhabi" },
+  { nameEn: "Al Mushrif", nameAr: "المشرف", type: "area", emirate: "Abu Dhabi" },
+  { nameEn: "Tourist Club Area", nameAr: "منطقة النادي السياحي", type: "area", emirate: "Abu Dhabi" },
+  { nameEn: "Al Bateen", nameAr: "البطين", type: "area", emirate: "Abu Dhabi" },
+  
+  // Sharjah Areas
+  { nameEn: "Al Majaz", nameAr: "المجاز", type: "area", emirate: "Sharjah" },
+  { nameEn: "Al Nahda Sharjah", nameAr: "النهضة الشارقة", type: "area", emirate: "Sharjah" },
+  { nameEn: "Al Khan", nameAr: "الخان", type: "area", emirate: "Sharjah" },
+  { nameEn: "Al Qasimia", nameAr: "القاسمية", type: "area", emirate: "Sharjah" },
+  { nameEn: "Al Taawun", nameAr: "التعاون", type: "area", emirate: "Sharjah" },
+  { nameEn: "Muwaileh", nameAr: "مويلح", type: "area", emirate: "Sharjah" },
+  
+  // Famous Towers & Buildings
+  { nameEn: "Burj Khalifa", nameAr: "برج خليفة", type: "tower", emirate: "Dubai" },
+  { nameEn: "Marina Gate", nameAr: "مارينا جيت", type: "tower", emirate: "Dubai" },
+  { nameEn: "Cayan Tower", nameAr: "برج كيان", type: "tower", emirate: "Dubai" },
+  { nameEn: "Princess Tower", nameAr: "برج الأميرة", type: "tower", emirate: "Dubai" },
+  { nameEn: "23 Marina", nameAr: "23 مارينا", type: "tower", emirate: "Dubai" },
+  { nameEn: "Damac Heights", nameAr: "داماك هايتس", type: "tower", emirate: "Dubai" },
+  { nameEn: "The Address Downtown", nameAr: "العنوان داون تاون", type: "tower", emirate: "Dubai" },
+  { nameEn: "Index Tower", nameAr: "برج إندكس", type: "tower", emirate: "Dubai" },
+  { nameEn: "Emirates Towers", nameAr: "أبراج الإمارات", type: "tower", emirate: "Dubai" },
+  { nameEn: "Etihad Towers", nameAr: "أبراج الاتحاد", type: "tower", emirate: "Abu Dhabi" },
+  { nameEn: "Al Bahar Towers", nameAr: "أبراج البحر", type: "tower", emirate: "Abu Dhabi" },
+  { nameEn: "Landmark Tower", nameAr: "برج لاندمارك", type: "tower", emirate: "Abu Dhabi" },
+  
+  // Malls
+  { nameEn: "Dubai Mall", nameAr: "دبي مول", type: "mall", emirate: "Dubai" },
+  { nameEn: "Mall of the Emirates", nameAr: "مول الإمارات", type: "mall", emirate: "Dubai" },
+  { nameEn: "Ibn Battuta Mall", nameAr: "ابن بطوطة مول", type: "mall", emirate: "Dubai" },
+  { nameEn: "City Centre Deira", nameAr: "سيتي سنتر ديرة", type: "mall", emirate: "Dubai" },
+  { nameEn: "Yas Mall", nameAr: "ياس مول", type: "mall", emirate: "Abu Dhabi" },
+  { nameEn: "Sahara Centre", nameAr: "مركز الصحراء", type: "mall", emirate: "Sharjah" },
+];
 
 function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const R = 6371;
@@ -34,8 +112,63 @@ export default function Home() {
   const [selectedListing, setSelectedListing] = useState<Listing | null>(null);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [isLocating, setIsLocating] = useState(false);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const searchRef = useRef<HTMLDivElement>(null);
+  const { language } = useLanguage();
   
   const { data: listings, isLoading } = useListings({ city: search || undefined });
+
+  // Filter suggestions based on search input
+  const filteredSuggestions = useMemo(() => {
+    if (!search.trim()) {
+      // Show all locations grouped by type when no search
+      return uaeLocations;
+    }
+    const searchLower = search.toLowerCase();
+    return uaeLocations.filter(loc => 
+      loc.nameEn.toLowerCase().includes(searchLower) || 
+      loc.nameAr.includes(search)
+    );
+  }, [search]);
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (searchRef.current && !searchRef.current.contains(event.target as Node)) {
+        setShowSuggestions(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const handleSelectLocation = (location: typeof uaeLocations[0]) => {
+    setSearch(language === 'ar' ? location.nameAr : location.nameEn);
+    setShowSuggestions(false);
+  };
+
+  const getTypeIcon = (type: string) => {
+    switch(type) {
+      case 'emirate': return <MapPin className="w-4 h-4 text-teal-600" />;
+      case 'area': return <Navigation className="w-4 h-4 text-blue-500" />;
+      case 'tower': return <Building2 className="w-4 h-4 text-orange-500" />;
+      case 'mall': return <Building className="w-4 h-4 text-purple-500" />;
+      default: return <MapPin className="w-4 h-4" />;
+    }
+  };
+
+  const getTypeLabel = (type: string) => {
+    if (language === 'ar') {
+      switch(type) {
+        case 'emirate': return 'إمارة';
+        case 'area': return 'منطقة';
+        case 'tower': return 'برج';
+        case 'mall': return 'مول';
+        default: return '';
+      }
+    }
+    return type.charAt(0).toUpperCase() + type.slice(1);
+  };
 
   const sortedListings = listings && userLocation 
     ? [...listings].sort((a, b) => {
@@ -93,15 +226,65 @@ export default function Home() {
       {/* Search Header */}
       <div className="sticky top-16 md:top-0 z-40 bg-white/80 backdrop-blur-md border-b px-4 py-4 md:px-8 md:py-6">
         <div className={`max-w-7xl mx-auto flex flex-col md:flex-row gap-4 justify-between items-center ${isRTL ? 'md:flex-row-reverse' : ''}`}>
-          <div className="relative w-full md:w-96 group">
-            <Search className={`absolute ${isRTL ? 'right-3' : 'left-3'} top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-primary transition-colors`} />
+          <div className="relative w-full md:w-96 group" ref={searchRef}>
+            <Search className={`absolute ${isRTL ? 'right-3' : 'left-3'} top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-teal-600 transition-colors z-10`} />
             <Input 
               placeholder={t('searchPlaceholder')} 
-              className={`${isRTL ? 'pr-10' : 'pl-10'} h-12 bg-slate-50 border-slate-200 focus:bg-white focus:ring-2 focus:ring-primary/20 rounded-xl transition-all`}
+              className={`${isRTL ? 'pr-10' : 'pl-10'} h-12 bg-slate-50 border-slate-200 focus:bg-white focus:ring-2 focus:ring-teal-200 rounded-xl transition-all`}
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setShowSuggestions(true);
+              }}
+              onFocus={() => setShowSuggestions(true)}
               data-testid="input-search"
             />
+            
+            {/* Location Suggestions Dropdown */}
+            {showSuggestions && (
+              <div className={`absolute top-full mt-2 w-full bg-white rounded-xl shadow-lg border border-slate-200 max-h-80 overflow-y-auto z-50 ${isRTL ? 'text-right' : 'text-left'}`}>
+                {filteredSuggestions.length === 0 ? (
+                  <div className="p-4 text-center text-slate-500">
+                    {language === 'ar' ? 'لا توجد نتائج' : 'No results found'}
+                  </div>
+                ) : (
+                  <>
+                    {/* Group by type */}
+                    {['emirate', 'area', 'tower', 'mall'].map(type => {
+                      const typeLocations = filteredSuggestions.filter(loc => loc.type === type);
+                      if (typeLocations.length === 0) return null;
+                      
+                      return (
+                        <div key={type}>
+                          <div className={`px-3 py-2 bg-slate-50 text-xs font-semibold text-slate-500 uppercase sticky top-0 ${isRTL ? 'text-right' : 'text-left'}`}>
+                            {getTypeLabel(type)} ({typeLocations.length})
+                          </div>
+                          {typeLocations.map((location, idx) => (
+                            <button
+                              key={`${type}-${idx}`}
+                              className={`w-full px-4 py-3 flex items-center gap-3 hover-elevate cursor-pointer border-b border-slate-100 last:border-0 ${isRTL ? 'flex-row-reverse' : ''}`}
+                              onClick={() => handleSelectLocation(location)}
+                              data-testid={`suggestion-${location.nameEn.toLowerCase().replace(/\s+/g, '-')}`}
+                            >
+                              {getTypeIcon(type)}
+                              <div className={`flex-1 ${isRTL ? 'text-right' : 'text-left'}`}>
+                                <p className="font-medium text-slate-800">
+                                  {language === 'ar' ? location.nameAr : location.nameEn}
+                                </p>
+                                <p className="text-xs text-slate-400">
+                                  {language === 'ar' ? location.nameEn : location.nameAr}
+                                  {location.emirate && ` • ${location.emirate}`}
+                                </p>
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      );
+                    })}
+                  </>
+                )}
+              </div>
+            )}
           </div>
           
           <div className={`flex items-center gap-2 w-full md:w-auto ${isRTL ? 'flex-row-reverse' : ''}`}>
