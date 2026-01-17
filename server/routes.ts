@@ -317,6 +317,34 @@ export async function registerRoutes(
     }
   });
 
+  // Cancel a booking (dedicated endpoint for frontend)
+  app.post(api.bookings.cancel.path, isAuthenticated, async (req, res) => {
+    try {
+      const bookingId = Number(req.params.id);
+      const userId = req.session.userId!;
+
+      const booking = await storage.getBooking(bookingId);
+      if (!booking) {
+        return res.status(404).json({ message: "Booking not found" });
+      }
+
+      // Only the renter or owner can cancel
+      const listing = await storage.getListing(booking.listingId);
+      const isOwner = listing?.ownerId === userId;
+      const isRenter = booking.renterId === userId;
+
+      if (!isOwner && !isRenter) {
+        return res.status(403).json({ message: "Only booking parties can cancel" });
+      }
+
+      const cancelled = await storage.cancelBooking(bookingId);
+      res.json(cancelled);
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
   // Get owner contact info for a listing
   app.get("/api/listings/:id/owner-contact", isAuthenticated, async (req, res) => {
     const listingId = Number(req.params.id);
