@@ -1,0 +1,2169 @@
+========================================
+DATABASE SCHEMA
+========================================
+=== shared/schema.ts ===
+import { pgTable, text, serial, integer, boolean, timestamp, jsonb, decimal } from "drizzle-orm/pg-core";
+import { relations } from "drizzle-orm";
+import { createInsertSchema } from "drizzle-zod";
+import { z } from "zod";
+import { users } from "./models/auth";
+
+export * from "./models/auth";
+
+// === PROFILES (Extending User Data) ===
+export const profiles = pgTable("profiles", {
+  id: serial("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id),
+  phoneNumber: text("phone_number"),
+  isOperator: boolean("is_operator").default(false), // For licensed parking facilities
+  operatorVerified: boolean("operator_verified").default(false), // Verified by admin
+  businessName: text("business_name"), // For operators: company name
+  tradeLicense: text("trade_license"), // Municipality trade license number
+  subscriptionTier: text("subscription_tier").default("free"), // free, dubai, sharjah, abudhabi, operator
+  subscriptionExpiry: timestamp("subscription_expiry"),
+  stripeCustomerId: text("stripe_customer_id"),
+  stripeSubscriptionId: text("stripe_subscription_id"),
+  rating: decimal("rating", { precision: 3, scale: 2 }).default("5.00"),
+  reviewsCount: integer("reviews_count").default(0),
+  bio: text("bio"),
+});
+
+export const profilesRelations = relations(profiles, ({ one }) => ({
+  user: one(users, {
+    fields: [profiles.userId],
+    references: [users.id],
+  }),
+}));
+
+// === PARKING LISTINGS ===
+export const parkingListings = pgTable("parking_listings", {
+  id: serial("id").primaryKey(),
+  ownerId: text("owner_id").notNull().references(() => users.id),
+  title: text("title").notNull(), // e.g., "Covered Parking in Marina"
+  description: text("description").notNull(),
+  address: text("address").notNull(),
+  city: text("city").notNull(), // Dubai, Sharjah, etc.
+  latitude: decimal("latitude").notNull(),
+  longitude: decimal("longitude").notNull(),
+  type: text("type").notNull(), // Covered, Open-air, Basement
+  size: text("size").notNull(), // Compact, Standard, Large
+  
+  // Pricing
+  priceHourly: integer("price_hourly"), // in AED
+  priceDaily: integer("price_daily"),
+  priceMonthly: integer("price_monthly"),
+  
+  features: jsonb("features").$type<string[]>(), // ["CCTV", "24/7 Access", "EV Charging"]
+  photos: jsonb("photos").$type<string[]>(), // URLs
+  
+  isAvailable: boolean("is_available").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const parkingListingsRelations = relations(parkingListings, ({ one, many }) => ({
+  owner: one(users, {
+    fields: [parkingListings.ownerId],
+    references: [users.id],
+  }),
+  bookings: many(bookings),
+}));
+
+// === BOOKINGS ===
+export const bookings = pgTable("bookings", {
+  id: serial("id").primaryKey(),
+  listingId: integer("listing_id").notNull().references(() => parkingListings.id),
+  renterId: text("renter_id").notNull().references(() => users.id),
+  ownerId: text("owner_id").notNull().references(() => users.id), // Denormalized for easy queries
+  
+  startTime: timestamp("start_time").notNull(),
+  endTime: timestamp("end_time").notNull(),
+  totalPrice: integer("total_price").notNull(), // in AED
+  
+  status: text("status").notNull().default("pending"), // pending, approved, rejected, completed, cancelled
+  paymentStatus: text("payment_status").default("pending_cash"), // cash_pending, paid_cash
+  
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const bookingsRelations = relations(bookings, ({ one }) => ({
+  listing: one(parkingListings, {
+    fields: [bookings.listingId],
+    references: [parkingListings.id],
+  }),
+  renter: one(users, {
+    fields: [bookings.renterId],
+    references: [users.id],
+  }),
+  owner: one(users, {
+    fields: [bookings.ownerId],
+    references: [users.id],
+  }),
+}));
+
+// === REVIEWS ===
+export const reviews = pgTable("reviews", {
+  id: serial("id").primaryKey(),
+  bookingId: integer("booking_id").notNull().references(() => bookings.id),
+  reviewerId: text("reviewer_id").notNull().references(() => users.id),
+  revieweeId: text("reviewee_id").notNull().references(() => users.id),
+  
+  rating: integer("rating").notNull(), // 1-5
+  comment: text("comment"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// === SPECIAL OFFERS (For Operators Only) ===
+export const specialOffers = pgTable("special_offers", {
+  id: serial("id").primaryKey(),
+  operatorId: text("operator_id").notNull().references(() => users.id),
+  listingId: integer("listing_id").references(() => parkingListings.id), // Optional: specific listing or all
+  
+  title: text("title").notNull(), // e.g., "Weekend Special"
+  titleAr: text("title_ar"), // Arabic title
+  description: text("description").notNull(),
+  descriptionAr: text("description_ar"), // Arabic description
+  
+  discountType: text("discount_type").notNull(), // percentage, fixed_amount
+  discountValue: integer("discount_value").notNull(), // e.g., 20 for 20% or 50 for 50 AED off
+  
+  minDuration: text("min_duration"), // hourly, daily, monthly - minimum booking duration
+  maxUsage: integer("max_usage"), // Maximum number of times offer can be used
+  currentUsage: integer("current_usage").default(0),
+  
+  validFrom: timestamp("valid_from").notNull(),
+  validUntil: timestamp("valid_until").notNull(),
+  
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const specialOffersRelations = relations(specialOffers, ({ one }) => ({
+  operator: one(users, {
+    fields: [specialOffers.operatorId],
+    references: [users.id],
+  }),
+  listing: one(parkingListings, {
+    fields: [specialOffers.listingId],
+    references: [parkingListings.id],
+  }),
+}));
+
+// === SCHEMAS (for API validation) ===
+export const insertProfileSchema = createInsertSchema(profiles).omit({ id: true, userId: true, rating: true, reviewsCount: true });
+export const insertListingSchema = createInsertSchema(parkingListings).omit({ id: true, ownerId: true, createdAt: true });
+export const insertBookingSchema = createInsertSchema(bookings).omit({ id: true, renterId: true, ownerId: true, status: true, paymentStatus: true, createdAt: true });
+export const insertReviewSchema = createInsertSchema(reviews).omit({ id: true, reviewerId: true, createdAt: true });
+export const insertOfferSchema = createInsertSchema(specialOffers).omit({ id: true, operatorId: true, currentUsage: true, createdAt: true });
+
+// === FULL SCHEMAS (for storage layer) ===
+export const fullInsertProfileSchema = createInsertSchema(profiles).omit({ id: true });
+export const fullInsertListingSchema = createInsertSchema(parkingListings).omit({ id: true, createdAt: true });
+export const fullInsertBookingSchema = createInsertSchema(bookings).omit({ id: true, createdAt: true });
+
+// === TYPES ===
+export type Profile = typeof profiles.$inferSelect;
+export type InsertProfile = z.infer<typeof insertProfileSchema>;
+export type FullInsertProfile = z.infer<typeof fullInsertProfileSchema>;
+export type Listing = typeof parkingListings.$inferSelect;
+export type InsertListing = z.infer<typeof insertListingSchema>;
+export type FullInsertListing = z.infer<typeof fullInsertListingSchema>;
+export type Booking = typeof bookings.$inferSelect;
+export type InsertBooking = z.infer<typeof insertBookingSchema>;
+export type FullInsertBooking = z.infer<typeof fullInsertBookingSchema>;
+export type Review = typeof reviews.$inferSelect;
+export type InsertReview = z.infer<typeof insertReviewSchema>;
+export type SpecialOffer = typeof specialOffers.$inferSelect;
+export type InsertOffer = z.infer<typeof insertOfferSchema>;
+
+export type CreateListingRequest = InsertListing;
+export type UpdateListingRequest = Partial<InsertListing>;
+export type CreateBookingRequest = {
+  listingId: number;
+  startTime: string; // ISO string from frontend
+  endTime: string;
+  totalPrice: number;
+};
+
+=== shared/routes.ts ===
+import { z } from 'zod';
+import { insertListingSchema, parkingListings, bookings, insertBookingSchema, profiles, insertProfileSchema } from './schema';
+
+export const errorSchemas = {
+  validation: z.object({
+    message: z.string(),
+    field: z.string().optional(),
+  }),
+  notFound: z.object({
+    message: z.string(),
+  }),
+  internal: z.object({
+    message: z.string(),
+  }),
+  unauthorized: z.object({
+    message: z.string(),
+  }),
+};
+
+export const api = {
+  // === PROFILES ===
+  profiles: {
+    me: {
+      method: 'GET' as const,
+      path: '/api/profiles/me',
+      responses: {
+        200: z.custom<typeof profiles.$inferSelect>(),
+        404: errorSchemas.notFound,
+      },
+    },
+    update: {
+      method: 'PUT' as const,
+      path: '/api/profiles/me',
+      input: insertProfileSchema.partial(),
+      responses: {
+        200: z.custom<typeof profiles.$inferSelect>(),
+      },
+    },
+  },
+
+  // === LISTINGS ===
+  listings: {
+    list: {
+      method: 'GET' as const,
+      path: '/api/listings',
+      input: z.object({
+        city: z.string().optional(),
+        minPrice: z.coerce.number().optional(),
+        maxPrice: z.coerce.number().optional(),
+        type: z.string().optional(),
+      }).optional(),
+      responses: {
+        200: z.array(z.custom<typeof parkingListings.$inferSelect>()),
+      },
+    },
+    get: {
+      method: 'GET' as const,
+      path: '/api/listings/:id',
+      responses: {
+        200: z.custom<typeof parkingListings.$inferSelect>(),
+        404: errorSchemas.notFound,
+      },
+    },
+    create: {
+      method: 'POST' as const,
+      path: '/api/listings',
+      input: insertListingSchema,
+      responses: {
+        201: z.custom<typeof parkingListings.$inferSelect>(),
+        400: errorSchemas.validation,
+        401: errorSchemas.unauthorized,
+      },
+    },
+    update: {
+      method: 'PUT' as const,
+      path: '/api/listings/:id',
+      input: insertListingSchema.partial(),
+      responses: {
+        200: z.custom<typeof parkingListings.$inferSelect>(),
+        404: errorSchemas.notFound,
+      },
+    },
+    delete: {
+      method: 'DELETE' as const,
+      path: '/api/listings/:id',
+      responses: {
+        204: z.void(),
+      },
+    },
+  },
+
+  // === BOOKINGS ===
+  bookings: {
+    list: {
+      method: 'GET' as const,
+      path: '/api/bookings', // Returns user's bookings (both as renter and owner)
+      responses: {
+        200: z.array(z.custom<typeof bookings.$inferSelect & { listing: typeof parkingListings.$inferSelect }>()),
+      },
+    },
+    create: {
+      method: 'POST' as const,
+      path: '/api/bookings',
+      input: z.object({
+        listingId: z.number(),
+        startTime: z.string(),
+        endTime: z.string(),
+        totalPrice: z.number(),
+      }),
+      responses: {
+        201: z.custom<typeof bookings.$inferSelect>(),
+        400: errorSchemas.validation,
+      },
+    },
+    cancel: {
+      method: 'POST' as const,
+      path: '/api/bookings/:id/cancel',
+      responses: {
+        200: z.custom<typeof bookings.$inferSelect>(),
+      },
+    },
+  },
+};
+
+export type CreateBookingRequest = z.infer<typeof api.bookings.create.input>;
+
+export function buildUrl(path: string, params?: Record<string, string | number>): string {
+  let url = path;
+  if (params) {
+    Object.entries(params).forEach(([key, value]) => {
+      if (url.includes(`:${key}`)) {
+        url = url.replace(`:${key}`, String(value));
+      }
+    });
+  }
+  return url;
+}
+
+// Type helpers
+export type ListingResponse = z.infer<typeof api.listings.get.responses[200]>;
+export type ListingsListResponse = z.infer<typeof api.listings.list.responses[200]>;
+
+========================================
+BACKEND
+========================================
+=== server/index.ts ===
+import express, { type Request, Response, NextFunction } from "express";
+import { registerRoutes } from "./routes";
+import { serveStatic } from "./static";
+import { createServer } from "http";
+import { runMigrations } from 'stripe-replit-sync';
+import { getStripeSync, getUncachableStripeClient } from "./stripeClient";
+import { WebhookHandlers } from "./webhookHandlers";
+
+const app = express();
+const httpServer = createServer(app);
+
+declare module "http" {
+  interface IncomingMessage {
+    rawBody: unknown;
+  }
+}
+
+// Subscription plans configuration
+const SUBSCRIPTION_PLANS = [
+  { id: 'parkshare_dubai', name: 'ParkShare Dubai', price: 7900, emirate: 'dubai' },
+  { id: 'parkshare_sharjah', name: 'ParkShare Sharjah', price: 5900, emirate: 'sharjah' },
+  { id: 'parkshare_abudhabi', name: 'ParkShare Abu Dhabi', price: 6900, emirate: 'abudhabi' },
+  { id: 'parkshare_operator', name: 'ParkShare Operator', price: 49900, emirate: 'operator' },
+];
+
+// Create Stripe products if they don't exist
+async function setupStripeProducts() {
+  try {
+    const stripe = await getUncachableStripeClient();
+    
+    for (const plan of SUBSCRIPTION_PLANS) {
+      // Check if product exists
+      const existingProducts = await stripe.products.search({
+        query: `metadata['plan_id']:'${plan.id}'`,
+      });
+      
+      if (existingProducts.data.length === 0) {
+        console.log(`Creating Stripe product: ${plan.name}`);
+        const product = await stripe.products.create({
+          name: plan.name,
+          description: `Monthly subscription for listing parking in ${plan.emirate === 'operator' ? 'any location (unlimited)' : plan.emirate}`,
+          metadata: { plan_id: plan.id, emirate: plan.emirate },
+        });
+        
+        await stripe.prices.create({
+          product: product.id,
+          unit_amount: plan.price,
+          currency: 'aed',
+          recurring: { interval: 'month' },
+          metadata: { plan_id: plan.id, emirate: plan.emirate },
+        });
+        console.log(`Created product and price for ${plan.name}`);
+      }
+    }
+    console.log('Stripe products setup complete');
+  } catch (error) {
+    console.error('Failed to setup Stripe products:', error);
+  }
+}
+
+// Initialize Stripe schema and sync data on startup
+async function initStripe() {
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) {
+    console.log('DATABASE_URL not set, skipping Stripe initialization');
+    return;
+  }
+
+  try {
+    console.log('Initializing Stripe schema...');
+    await runMigrations({ databaseUrl });
+    console.log('Stripe schema ready');
+
+    const stripeSync = await getStripeSync();
+
+    // Only set up webhook if we have a domain
+    const replitDomains = process.env.REPLIT_DOMAINS;
+    if (replitDomains) {
+      console.log('Setting up managed webhook...');
+      const webhookBaseUrl = `https://${replitDomains.split(',')[0]}`;
+      try {
+        const { webhook } = await stripeSync.findOrCreateManagedWebhook(
+          `${webhookBaseUrl}/api/stripe/webhook`
+        );
+        console.log(`Webhook configured: ${webhook?.url || 'pending'}`);
+      } catch (webhookError) {
+        console.log('Webhook setup deferred (will be configured on first request)');
+      }
+    } else {
+      console.log('REPLIT_DOMAINS not set, webhook setup skipped');
+    }
+
+    console.log('Syncing Stripe data...');
+    stripeSync.syncBackfill()
+      .then(() => console.log('Stripe data synced'))
+      .catch((err: any) => console.error('Error syncing Stripe data:', err));
+    
+    // Setup products after sync
+    await setupStripeProducts();
+  } catch (error) {
+    console.error('Failed to initialize Stripe:', error);
+  }
+}
+
+// Register Stripe webhook route BEFORE express.json()
+app.post(
+  '/api/stripe/webhook',
+  express.raw({ type: 'application/json' }),
+  async (req, res) => {
+    const signature = req.headers['stripe-signature'];
+
+    if (!signature) {
+      return res.status(400).json({ error: 'Missing stripe-signature' });
+    }
+
+    try {
+      const sig = Array.isArray(signature) ? signature[0] : signature;
+
+      if (!Buffer.isBuffer(req.body)) {
+        console.error('STRIPE WEBHOOK ERROR: req.body is not a Buffer.');
+        return res.status(500).json({ error: 'Webhook processing error' });
+      }
+
+      await WebhookHandlers.processWebhook(req.body as Buffer, sig);
+      res.status(200).json({ received: true });
+    } catch (error: any) {
+      console.error('Webhook error:', error.message);
+      res.status(400).json({ error: 'Webhook processing error' });
+    }
+  }
+);
+
+// Now apply JSON middleware for all other routes
+app.use(
+  express.json({
+    verify: (req, _res, buf) => {
+      req.rawBody = buf;
+    },
+  }),
+);
+
+app.use(express.urlencoded({ extended: false }));
+
+export function log(message: string, source = "express") {
+  const formattedTime = new Date().toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+  });
+
+  console.log(`${formattedTime} [${source}] ${message}`);
+}
+
+app.use((req, res, next) => {
+  const start = Date.now();
+  const path = req.path;
+  let capturedJsonResponse: Record<string, any> | undefined = undefined;
+
+  const originalResJson = res.json;
+  res.json = function (bodyJson, ...args) {
+    capturedJsonResponse = bodyJson;
+    return originalResJson.apply(res, [bodyJson, ...args]);
+  };
+
+  res.on("finish", () => {
+    const duration = Date.now() - start;
+    if (path.startsWith("/api")) {
+      let logLine = `${req.method} ${path} ${res.statusCode} in ${duration}ms`;
+      if (capturedJsonResponse) {
+        logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;
+      }
+
+      log(logLine);
+    }
+  });
+
+  next();
+});
+
+(async () => {
+  // Initialize Stripe
+  await initStripe();
+
+  await registerRoutes(httpServer, app);
+
+  app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+    const status = err.status || err.statusCode || 500;
+    const message = err.message || "Internal Server Error";
+
+    res.status(status).json({ message });
+    throw err;
+  });
+
+  if (process.env.NODE_ENV === "production") {
+    serveStatic(app);
+  } else {
+    const { setupVite } = await import("./vite");
+    await setupVite(httpServer, app);
+  }
+
+  const port = parseInt(process.env.PORT || "5000", 10);
+  httpServer.listen(
+    {
+      port,
+      host: "0.0.0.0",
+      reusePort: true,
+    },
+    () => {
+      log(`serving on port ${port}`);
+    },
+  );
+})();
+
+=== server/routes.ts ===
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import { storage } from "./storage";
+import { api } from "@shared/routes";
+import { z } from "zod";
+import { setupCustomAuth, isAuthenticated } from "./auth";
+import { db } from "./db";
+import { parkingListings, users, profiles, insertOfferSchema } from "@shared/schema";
+import { eq, sql } from "drizzle-orm";
+import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
+
+export async function registerRoutes(
+  httpServer: Server,
+  app: Express
+): Promise<Server> {
+  // Setup custom email/password Auth
+  setupCustomAuth(app);
+
+  // === SEED DATA ===
+  async function seed() {
+    const existing = await storage.getListings();
+    if (existing.length === 0) {
+      console.log("Seeding database...");
+      
+      // Create a demo owner if not exists
+      // We need to bypass auth storage for this or use a raw query if we don't have the user object structure handy
+      // But we can use db.insert(users)
+      
+      const demoOwnerId = "demo-user-1";
+      const [user] = await db.insert(users).values({
+        id: demoOwnerId,
+        email: "owner@parkshare.ae",
+        firstName: "Ahmed",
+        lastName: "Al-Mansour",
+        profileImageUrl: "https://ui-avatars.com/api/?name=Ahmed+Al-Mansour&background=0D7377&color=fff"
+      }).onConflictDoNothing().returning();
+
+      // Create profile for demo owner
+      await storage.createProfile({
+        userId: demoOwnerId,
+        phoneNumber: "+971501234567",
+        isOperator: false,
+        subscriptionTier: "premium",
+        rating: "4.8",
+        reviewsCount: 12,
+        bio: "Verified parking owner in Dubai Marina. Fast responder."
+      });
+
+      // Add Listings
+      await storage.createListing({
+        ownerId: demoOwnerId,
+        title: "Prime Covered Parking in Dubai Marina",
+        description: "Secure, covered parking space in Marina Gate 1. Close to tram station. 24/7 access with key card (provided upon arrival).",
+        address: "Marina Gate 1, Dubai Marina",
+        city: "Dubai",
+        latitude: "25.0855",
+        longitude: "55.1435",
+        type: "Covered",
+        size: "Standard",
+        priceHourly: 15,
+        priceDaily: 100,
+        priceMonthly: 1200,
+        features: ["CCTV", "24/7 Access", "Covered", "Security Guard"],
+        photos: [
+          "https://images.unsplash.com/photo-1506521781263-d8422e82f27a?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80",
+          "https://images.unsplash.com/photo-1470224114660-3f6686c562eb?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80"
+        ],
+        isAvailable: true
+      });
+
+      await storage.createListing({
+        ownerId: demoOwnerId,
+        title: "Downtown Dubai - Near Burj Khalifa",
+        description: "Underground parking spot, 5 mins walk to Dubai Mall. Perfect for shoppers or office workers.",
+        address: "Boulevard Plaza, Downtown Dubai",
+        city: "Dubai",
+        latitude: "25.1972",
+        longitude: "55.2744",
+        type: "Basement",
+        size: "Large",
+        priceHourly: 20,
+        priceDaily: 150,
+        priceMonthly: 2500,
+        features: ["Basement", "EV Charging", "Elevator Access"],
+        photos: [
+          "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80"
+        ],
+        isAvailable: true
+      });
+
+      await storage.createListing({
+        ownerId: demoOwnerId,
+        title: "Open Lot Parking - Al Nahda, Sharjah",
+        description: "Spacious open lot parking. Easy entry/exit. Residential area.",
+        address: "Al Nahda St, Sharjah",
+        city: "Sharjah",
+        latitude: "25.2980",
+        longitude: "55.3700",
+        type: "Open-air",
+        size: "Standard",
+        priceHourly: 5,
+        priceDaily: 30,
+        priceMonthly: 400,
+        features: ["Open-air", "Wide Spaces"],
+        photos: [
+          "https://images.unsplash.com/photo-1590674899505-1c5c41951f89?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80"
+        ],
+        isAvailable: true
+      });
+      
+      console.log("Database seeded successfully!");
+    }
+  }
+
+  // Run seed
+  seed().catch(console.error);
+
+  // === API ROUTES ===
+
+  // LISTINGS
+  app.get(api.listings.list.path, async (req, res) => {
+    const filters = req.query as { city?: string; minPrice?: string; maxPrice?: string; type?: string };
+    const listings = await storage.getListings({
+      city: filters.city,
+      type: filters.type,
+      minPrice: filters.minPrice ? Number(filters.minPrice) : undefined,
+      maxPrice: filters.maxPrice ? Number(filters.maxPrice) : undefined,
+    });
+    res.json(listings);
+  });
+
+  app.get(api.listings.get.path, async (req, res) => {
+    const listing = await storage.getListing(Number(req.params.id));
+    if (!listing) return res.status(404).json({ message: "Listing not found" });
+    res.json(listing);
+  });
+
+  app.post(api.listings.create.path, isAuthenticated, async (req, res) => {
+    try {
+      const userId = req.session.userId!;
+      
+      // Check if user has an active subscription
+      const profile = await storage.getProfile(userId);
+      
+      // Individual subscription tiers (paid via Stripe)
+      const individualTiers = ['dubai', 'sharjah', 'abudhabi', 'northern'];
+      const hasIndividualSubscription = profile?.subscriptionTier && individualTiers.includes(profile.subscriptionTier);
+      
+      // Operators must be verified AND have operator tier
+      const isVerifiedOperator = profile?.subscriptionTier === 'operator' && 
+                                  profile?.isOperator === true && 
+                                  profile?.operatorVerified === true;
+      
+      // For individual subscriptions, expiry date MUST be set and not expired
+      // This prevents bypassing subscription by having a tier without proper Stripe subscription
+      const isActiveIndividual = hasIndividualSubscription && 
+        profile?.subscriptionExpiry && // Expiry must be set
+        new Date(profile.subscriptionExpiry) > new Date(); // Not expired
+      
+      // Must have either active individual subscription OR be verified operator
+      if (!isActiveIndividual && !isVerifiedOperator) {
+        return res.status(403).json({ 
+          message: "Active subscription required to add listings. Please subscribe first.",
+          code: "SUBSCRIPTION_REQUIRED"
+        });
+      }
+      
+      const input = api.listings.create.input.parse(req.body);
+
+      const listing = await storage.createListing({
+        ...input,
+        ownerId: userId,
+      });
+      res.status(201).json(listing);
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({ message: err.errors[0].message });
+      }
+      throw err;
+    }
+  });
+
+  // Update listing (owner only)
+  app.put("/api/listings/:id", isAuthenticated, async (req, res) => {
+    try {
+      const listingId = Number(req.params.id);
+      const userId = req.session.userId!;
+      
+      const listing = await storage.getListing(listingId);
+      if (!listing) return res.status(404).json({ message: "Listing not found" });
+      
+      // Authorization check - only owner can update
+      if (listing.ownerId !== userId) {
+        return res.status(403).json({ message: "Only the listing owner can update it" });
+      }
+      
+      const input = api.listings.create.input.partial().parse(req.body);
+      const updated = await storage.updateListing(listingId, input);
+      res.json(updated);
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({ message: err.errors[0].message });
+      }
+      console.error(err);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // Delete listing (owner only)
+  app.delete("/api/listings/:id", isAuthenticated, async (req, res) => {
+    try {
+      const listingId = Number(req.params.id);
+      const userId = req.session.userId!;
+      
+      const listing = await storage.getListing(listingId);
+      if (!listing) return res.status(404).json({ message: "Listing not found" });
+      
+      // Authorization check - only owner can delete
+      if (listing.ownerId !== userId) {
+        return res.status(403).json({ message: "Only the listing owner can delete it" });
+      }
+      
+      await storage.deleteListing(listingId);
+      res.json({ message: "Listing deleted successfully" });
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // BOOKINGS
+  app.get(api.bookings.list.path, isAuthenticated, async (req, res) => {
+    const bookings = await storage.getBookings(req.session.userId!);
+    res.json(bookings);
+  });
+
+  app.post(api.bookings.create.path, isAuthenticated, async (req, res) => {
+    try {
+      const input = api.bookings.create.input.parse(req.body);
+      const renterId = req.session.userId!;
+
+      // Get listing to find ownerId
+      const listing = await storage.getListing(input.listingId);
+      if (!listing) return res.status(404).json({ message: "Listing not found" });
+
+      const booking = await storage.createBooking({
+        ...input,
+        renterId,
+        ownerId: listing.ownerId,
+        status: "pending", // Requires owner approval
+        paymentStatus: "pending_cash",
+        startTime: new Date(input.startTime),
+        endTime: new Date(input.endTime),
+      });
+      
+      // Get owner profile for contact info
+      const ownerProfile = await storage.getProfile(listing.ownerId);
+      
+      res.status(201).json({
+        ...booking,
+        ownerPhone: ownerProfile?.phoneNumber || null,
+        message: "Booking request sent! Please call the owner to confirm your booking."
+      });
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({ message: err.errors[0].message });
+      }
+      console.error(err);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // Get bookings where user is the owner (for approval)
+  app.get("/api/bookings/owner", isAuthenticated, async (req, res) => {
+    const ownerBookings = await storage.getOwnerBookings(req.session.userId!);
+    res.json(ownerBookings);
+  });
+
+  // Approve or reject a booking (owner only) or cancel (owner or renter)
+  app.put("/api/bookings/:id/status", isAuthenticated, async (req, res) => {
+    try {
+      const bookingId = Number(req.params.id);
+      const { status } = req.body;
+      const userId = req.session.userId!;
+      
+      if (!["approved", "rejected", "cancelled"].includes(status)) {
+        return res.status(400).json({ message: "Invalid status. Use: approved, rejected, or cancelled" });
+      }
+      
+      // Get booking to verify ownership
+      const booking = await storage.getBooking(bookingId);
+      if (!booking) return res.status(404).json({ message: "Booking not found" });
+      
+      // Authorization checks
+      const isOwner = booking.ownerId === userId;
+      const isRenter = booking.renterId === userId;
+      
+      if (!isOwner && !isRenter) {
+        return res.status(403).json({ message: "You don't have permission to update this booking" });
+      }
+      
+      // Only owner can approve/reject
+      if ((status === "approved" || status === "rejected") && !isOwner) {
+        return res.status(403).json({ message: "Only the parking owner can approve or reject bookings" });
+      }
+      
+      // Both owner and renter can cancel
+      if (status === "cancelled" && !isOwner && !isRenter) {
+        return res.status(403).json({ message: "Only booking parties can cancel" });
+      }
+      
+      const updatedBooking = await storage.updateBookingStatus(bookingId, status);
+      res.json(updatedBooking);
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // Cancel a booking (dedicated endpoint for frontend)
+  app.post(api.bookings.cancel.path, isAuthenticated, async (req, res) => {
+    try {
+      const bookingId = Number(req.params.id);
+      const userId = req.session.userId!;
+
+      const booking = await storage.getBooking(bookingId);
+      if (!booking) {
+        return res.status(404).json({ message: "Booking not found" });
+      }
+
+      // Only the renter or owner can cancel
+      const listing = await storage.getListing(booking.listingId);
+      const isOwner = listing?.ownerId === userId;
+      const isRenter = booking.renterId === userId;
+
+      if (!isOwner && !isRenter) {
+        return res.status(403).json({ message: "Only booking parties can cancel" });
+      }
+
+      const cancelled = await storage.cancelBooking(bookingId);
+      res.json(cancelled);
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // Get owner contact info for a listing
+  app.get("/api/listings/:id/owner-contact", isAuthenticated, async (req, res) => {
+    const listingId = Number(req.params.id);
+    const listing = await storage.getListing(listingId);
+    if (!listing) return res.status(404).json({ message: "Listing not found" });
+    
+    const ownerProfile = await storage.getProfile(listing.ownerId);
+    const owner = await db.query.users.findFirst({ where: eq(users.id, listing.ownerId) });
+    
+    res.json({
+      name: owner ? `${owner.firstName || ''} ${owner.lastName || ''}`.trim() || 'Parking Owner' : 'Parking Owner',
+      phone: ownerProfile?.phoneNumber || null,
+      rating: ownerProfile?.rating || "5.00",
+    });
+  });
+
+  // PROFILES
+  app.get(api.profiles.me.path, isAuthenticated, async (req, res) => {
+    const userId = req.session.userId!;
+    let profile = await storage.getProfile(userId);
+    
+    if (!profile) {
+      // Create default profile if not exists
+      profile = await storage.createProfile({
+        userId,
+        phoneNumber: "",
+        subscriptionTier: "free"
+      });
+    }
+    res.json(profile);
+  });
+
+  app.put(api.profiles.update.path, isAuthenticated, async (req, res) => {
+    const input = api.profiles.update.input.parse(req.body);
+    const profile = await storage.updateProfile(req.session.userId!, input);
+    res.json(profile);
+  });
+
+  // === STRIPE ROUTES ===
+  
+  // Get Stripe publishable key
+  app.get("/api/stripe/config", async (req, res) => {
+    try {
+      const publishableKey = await getStripePublishableKey();
+      res.json({ publishableKey });
+    } catch (error) {
+      console.error("Error getting Stripe config:", error);
+      res.status(500).json({ message: "Stripe not configured" });
+    }
+  });
+
+  // Get subscription products from Stripe
+  app.get("/api/stripe/products", async (req, res) => {
+    try {
+      const stripe = await getUncachableStripeClient();
+      
+      // Fetch products with prices
+      const products = await stripe.products.list({ active: true, limit: 10 });
+      const prices = await stripe.prices.list({ active: true, limit: 20 });
+      
+      const result = products.data
+        .filter(p => p.metadata?.plan_id?.startsWith('parkshare_'))
+        .map(product => {
+          const price = prices.data.find(pr => pr.product === product.id);
+          return {
+            product_id: product.id,
+            name: product.name,
+            description: product.description,
+            metadata: product.metadata,
+            price_id: price?.id,
+            unit_amount: price?.unit_amount,
+            currency: price?.currency,
+            emirate: product.metadata?.emirate,
+          };
+        })
+        .filter(p => p.price_id);
+      
+      res.json(result);
+    } catch (error) {
+      console.error("Error fetching products:", error);
+      res.status(500).json({ message: "Failed to fetch products" });
+    }
+  });
+
+  // Create checkout session for subscription
+  app.post("/api/stripe/checkout", isAuthenticated, async (req, res) => {
+    try {
+      const { priceId, emirate } = req.body;
+      
+      // Input validation
+      if (!priceId || typeof priceId !== 'string') {
+        return res.status(400).json({ message: "Invalid price ID" });
+      }
+      if (!emirate || typeof emirate !== 'string') {
+        return res.status(400).json({ message: "Invalid emirate" });
+      }
+      
+      const userId = req.session.userId!;
+      const stripe = await getUncachableStripeClient();
+
+      // Get user email
+      const user = await db.query.users.findFirst({ where: eq(users.id, userId) });
+      if (!user) return res.status(401).json({ message: "User not found" });
+
+      // Get or create customer
+      let profile = await storage.getProfile(userId);
+      let customerId: string;
+
+      if (profile?.stripeCustomerId) {
+        customerId = profile.stripeCustomerId;
+      } else {
+        const customer = await stripe.customers.create({
+          email: user.email || undefined,
+          metadata: { userId },
+        });
+        customerId = customer.id;
+        
+        // Update profile with customer ID
+        await db.update(profiles)
+          .set({ stripeCustomerId: customerId })
+          .where(eq(profiles.userId, userId));
+      }
+
+      const baseUrl = `https://${req.get("host")}`;
+      const session = await stripe.checkout.sessions.create({
+        customer: customerId,
+        line_items: [{ price: priceId, quantity: 1 }],
+        mode: "subscription",
+        success_url: `${baseUrl}/subscription/success?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${baseUrl}/pricing`,
+        metadata: { emirate },
+        payment_method_collection: "always",
+        allow_promotion_codes: true,
+      });
+
+      res.json({ url: session.url });
+    } catch (error: any) {
+      console.error("Checkout error:", error);
+      res.status(500).json({ message: error.message || "Checkout failed" });
+    }
+  });
+
+  // Verify checkout session and update subscription
+  app.post("/api/stripe/verify-session", isAuthenticated, async (req, res) => {
+    try {
+      const { sessionId } = req.body;
+      
+      if (!sessionId || typeof sessionId !== 'string') {
+        return res.status(400).json({ message: "Invalid session ID" });
+      }
+      
+      const userId = req.session.userId!;
+      const stripe = await getUncachableStripeClient();
+
+      // Retrieve the checkout session
+      const session = await stripe.checkout.sessions.retrieve(sessionId, {
+        expand: ['subscription']
+      });
+
+      if (session.payment_status !== 'paid') {
+        return res.status(400).json({ message: "Payment not completed" });
+      }
+      
+      // Verify the session belongs to this user's customer
+      const profile = await storage.getProfile(userId);
+      if (profile?.stripeCustomerId && session.customer !== profile.stripeCustomerId) {
+        return res.status(403).json({ message: "Session does not belong to this user" });
+      }
+
+      // Get the emirate from metadata
+      const emirate = session.metadata?.emirate || 'dubai';
+      
+      // Update profile with subscription tier
+      await db.update(profiles)
+        .set({ 
+          subscriptionTier: emirate,
+          stripeCustomerId: session.customer as string
+        })
+        .where(eq(profiles.userId, userId));
+
+      res.json({ 
+        success: true, 
+        subscriptionTier: emirate,
+        message: "Subscription activated successfully" 
+      });
+    } catch (error: any) {
+      console.error("Session verification error:", error);
+      res.status(500).json({ message: error.message || "Verification failed" });
+    }
+  });
+
+  // Customer portal for managing subscription
+  app.post("/api/stripe/portal", isAuthenticated, async (req, res) => {
+    try {
+      const profile = await storage.getProfile(req.session.userId!);
+
+      if (!profile?.stripeCustomerId) {
+        return res.status(400).json({ message: "No subscription found" });
+      }
+
+      const stripe = await getUncachableStripeClient();
+      const baseUrl = `https://${req.get("host")}`;
+      
+      const session = await stripe.billingPortal.sessions.create({
+        customer: profile.stripeCustomerId,
+        return_url: `${baseUrl}/profile`,
+      });
+
+      res.json({ url: session.url });
+    } catch (error: any) {
+      console.error("Portal error:", error);
+      res.status(500).json({ message: error.message || "Portal creation failed" });
+    }
+  });
+
+  // === OPERATOR ROUTES ===
+  
+  // Middleware to check if user is a verified operator
+  const isVerifiedOperator = async (req: any, res: any, next: any) => {
+    const profile = await storage.getProfile(req.session.userId!);
+    if (!profile?.isOperator || profile.subscriptionTier !== 'operator') {
+      return res.status(403).json({ message: "Operator access required" });
+    }
+    if (!profile.operatorVerified) {
+      return res.status(403).json({ message: "Your operator account is pending verification" });
+    }
+    next();
+  };
+
+  // Get operator dashboard stats
+  app.get("/api/operator/stats", isAuthenticated, isVerifiedOperator, async (req, res) => {
+    try {
+      const stats = await storage.getOperatorStats(req.session.userId!);
+      res.json(stats);
+    } catch (error) {
+      console.error("Operator stats error:", error);
+      res.status(500).json({ message: "Failed to fetch stats" });
+    }
+  });
+
+  // Get all operator listings
+  app.get("/api/operator/listings", isAuthenticated, isVerifiedOperator, async (req, res) => {
+    try {
+      const listings = await storage.getOperatorListings(req.session.userId!);
+      res.json(listings);
+    } catch (error) {
+      console.error("Operator listings error:", error);
+      res.status(500).json({ message: "Failed to fetch listings" });
+    }
+  });
+
+  // Get operator's special offers
+  app.get("/api/operator/offers", isAuthenticated, isVerifiedOperator, async (req, res) => {
+    try {
+      const offers = await storage.getOffers(req.session.userId!);
+      res.json(offers);
+    } catch (error) {
+      console.error("Operator offers error:", error);
+      res.status(500).json({ message: "Failed to fetch offers" });
+    }
+  });
+
+  // Base Zod schema for offer fields (without refine, so partial() works)
+  const offerBaseSchema = insertOfferSchema.extend({
+    title: z.string().min(3).max(100),
+    description: z.string().min(10).max(500),
+    discountType: z.enum(['percentage', 'fixed_amount']),
+    discountValue: z.number().int().positive().max(100),
+    maxUsage: z.number().int().positive().optional().nullable(),
+    validFrom: z.coerce.date(),
+    validUntil: z.coerce.date(),
+  });
+
+  // Full validation schema with date refinement (for create)
+  const offerValidationSchema = offerBaseSchema.refine(data => data.validUntil > data.validFrom, {
+    message: "End date must be after start date"
+  });
+
+  // Schema for partial update (from base schema, so .partial() works)
+  const offerUpdateSchema = offerBaseSchema.partial();
+
+  // Create a new special offer
+  app.post("/api/operator/offers", isAuthenticated, isVerifiedOperator, async (req, res) => {
+    try {
+      const validation = offerValidationSchema.safeParse(req.body);
+      
+      if (!validation.success) {
+        return res.status(400).json({ message: "Validation error", errors: validation.error.format() });
+      }
+      
+      const data = validation.data;
+      
+      const offer = await storage.createOffer({
+        operatorId: req.session.userId!,
+        title: data.title,
+        titleAr: data.titleAr,
+        description: data.description,
+        descriptionAr: data.descriptionAr,
+        discountType: data.discountType,
+        discountValue: data.discountValue,
+        listingId: data.listingId || null,
+        minDuration: data.minDuration,
+        maxUsage: data.maxUsage,
+        validFrom: data.validFrom,
+        validUntil: data.validUntil,
+        isActive: true,
+      });
+      
+      res.status(201).json(offer);
+    } catch (error) {
+      console.error("Create offer error:", error);
+      res.status(500).json({ message: "Failed to create offer" });
+    }
+  });
+
+  // Update a special offer
+  app.put("/api/operator/offers/:id", isAuthenticated, isVerifiedOperator, async (req, res) => {
+    try {
+      const offerId = Number(req.params.id);
+      const offer = await storage.getOffer(offerId);
+      
+      if (!offer) {
+        return res.status(404).json({ message: "Offer not found" });
+      }
+      
+      if (offer.operatorId !== req.session.userId) {
+        return res.status(403).json({ message: "You can only update your own offers" });
+      }
+      
+      // Validate the update data
+      const validation = offerUpdateSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ message: "Validation error", errors: validation.error.format() });
+      }
+      
+      const updated = await storage.updateOffer(offerId, validation.data);
+      res.json(updated);
+    } catch (error) {
+      console.error("Update offer error:", error);
+      res.status(500).json({ message: "Failed to update offer" });
+    }
+  });
+
+  // Delete a special offer
+  app.delete("/api/operator/offers/:id", isAuthenticated, isVerifiedOperator, async (req, res) => {
+    try {
+      const offerId = Number(req.params.id);
+      const offer = await storage.getOffer(offerId);
+      
+      if (!offer) {
+        return res.status(404).json({ message: "Offer not found" });
+      }
+      
+      if (offer.operatorId !== req.session.userId) {
+        return res.status(403).json({ message: "You can only delete your own offers" });
+      }
+      
+      await storage.deleteOffer(offerId);
+      res.json({ message: "Offer deleted successfully" });
+    } catch (error) {
+      console.error("Delete offer error:", error);
+      res.status(500).json({ message: "Failed to delete offer" });
+    }
+  });
+
+  // Get active offers for a listing (public)
+  app.get("/api/offers/active", async (req, res) => {
+    try {
+      const listingId = req.query.listingId ? Number(req.query.listingId) : undefined;
+      const offers = await storage.getActiveOffers(listingId);
+      res.json(offers);
+    } catch (error) {
+      console.error("Active offers error:", error);
+      res.status(500).json({ message: "Failed to fetch offers" });
+    }
+  });
+
+  // Zod schema for operator application validation
+  const operatorApplicationSchema = z.object({
+    businessName: z.string().min(3).max(100),
+    tradeLicense: z.string().min(5).max(50),
+  });
+
+  // Apply to become an operator (pending verification - no access until approved)
+  app.post("/api/operator/apply", isAuthenticated, async (req, res) => {
+    try {
+      const validation = operatorApplicationSchema.safeParse(req.body);
+      
+      if (!validation.success) {
+        return res.status(400).json({ message: "Validation error", errors: validation.error.format() });
+      }
+      
+      const { businessName, tradeLicense } = validation.data;
+      const userId = req.session.userId!;
+      
+      // Check if user already has a pending or verified operator status
+      const existingProfile = await storage.getProfile(userId);
+      if (existingProfile?.isOperator && existingProfile?.operatorVerified) {
+        return res.status(400).json({ message: "You are already a verified operator" });
+      }
+      
+      // Update profile with operator application info
+      // isOperator stays false until admin verifies (prevents privilege escalation)
+      await storage.updateProfile(userId, { 
+        isOperator: false, // Stays false until admin approves
+        operatorVerified: false,
+        businessName,
+        tradeLicense
+      });
+      
+      res.json({ 
+        message: "Application submitted. Your account will be verified within 24-48 hours.",
+        status: "pending_verification"
+      });
+    } catch (error) {
+      console.error("Operator application error:", error);
+      res.status(500).json({ message: "Failed to submit application" });
+    }
+  });
+
+  return httpServer;
+}
+
+=== server/auth.ts ===
+import { Express, Request, Response, NextFunction } from "express";
+import bcrypt from "bcryptjs";
+import session from "express-session";
+import connectPg from "connect-pg-simple";
+import { db } from "./db";
+import { users, profiles, registerSchema, loginSchema } from "@shared/schema";
+import { eq } from "drizzle-orm";
+
+declare module "express-session" {
+  interface SessionData {
+    userId?: string;
+  }
+}
+
+// Rate limiting store for auth endpoints
+const loginAttempts = new Map<string, { count: number; lastAttempt: number }>();
+const RATE_LIMIT_WINDOW = 15 * 60 * 1000; // 15 minutes
+const MAX_ATTEMPTS = 5;
+
+function isRateLimited(ip: string): boolean {
+  const now = Date.now();
+  const attempts = loginAttempts.get(ip);
+  
+  if (!attempts) return false;
+  
+  // Reset if outside window
+  if (now - attempts.lastAttempt > RATE_LIMIT_WINDOW) {
+    loginAttempts.delete(ip);
+    return false;
+  }
+  
+  return attempts.count >= MAX_ATTEMPTS;
+}
+
+function recordAttempt(ip: string): void {
+  const now = Date.now();
+  const attempts = loginAttempts.get(ip);
+  
+  if (!attempts || now - attempts.lastAttempt > RATE_LIMIT_WINDOW) {
+    loginAttempts.set(ip, { count: 1, lastAttempt: now });
+  } else {
+    loginAttempts.set(ip, { count: attempts.count + 1, lastAttempt: now });
+  }
+}
+
+function clearAttempts(ip: string): void {
+  loginAttempts.delete(ip);
+}
+
+function getSession() {
+  const sessionTtl = 7 * 24 * 60 * 60 * 1000; // 1 week
+  const pgStore = connectPg(session);
+  const sessionStore = new pgStore({
+    conString: process.env.DATABASE_URL,
+    createTableIfMissing: false,
+    ttl: sessionTtl,
+    tableName: "sessions",
+  });
+  return session({
+    secret: process.env.SESSION_SECRET!,
+    store: sessionStore,
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax", // CSRF protection
+      maxAge: sessionTtl,
+    },
+  });
+}
+
+export function setupCustomAuth(app: Express) {
+  app.set("trust proxy", 1);
+  app.use(getSession());
+  app.post("/api/auth/register", async (req: Request, res: Response) => {
+    try {
+      const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+      
+      // Rate limiting
+      if (isRateLimited(clientIp)) {
+        return res.status(429).json({ message: "Too many attempts. Please try again later." });
+      }
+      
+      const parsed = registerSchema.safeParse(req.body);
+      if (!parsed.success) {
+        recordAttempt(clientIp);
+        return res.status(400).json({ message: parsed.error.errors[0].message });
+      }
+      
+      const { email, password, firstName, lastName, phoneNumber } = parsed.data;
+      
+      const existingUser = await db.select().from(users).where(eq(users.email, email)).limit(1);
+      if (existingUser.length > 0) {
+        return res.status(400).json({ message: "Email already registered" });
+      }
+      
+      const hashedPassword = await bcrypt.hash(password, 10);
+      
+      const [newUser] = await db.insert(users).values({
+        email,
+        password: hashedPassword,
+        firstName,
+        lastName,
+        phoneNumber,
+      }).returning();
+      
+      await db.insert(profiles).values({
+        userId: newUser.id,
+        phoneNumber,
+        subscriptionTier: "free",
+      }).onConflictDoNothing();
+      
+      return res.status(201).json({ message: "Account created successfully" });
+    } catch (error: any) {
+      console.error("Registration error:", error);
+      return res.status(500).json({ message: "Registration failed" });
+    }
+  });
+  
+  app.post("/api/auth/login", async (req: Request, res: Response) => {
+    try {
+      const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+      
+      // Rate limiting
+      if (isRateLimited(clientIp)) {
+        return res.status(429).json({ message: "Too many login attempts. Please try again in 15 minutes." });
+      }
+      
+      const parsed = loginSchema.safeParse(req.body);
+      if (!parsed.success) {
+        recordAttempt(clientIp);
+        return res.status(400).json({ message: parsed.error.errors[0].message });
+      }
+      
+      const { email, password } = parsed.data;
+      
+      const [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
+      if (!user || !user.password) {
+        recordAttempt(clientIp);
+        return res.status(401).json({ message: "Invalid email or password" });
+      }
+      
+      const isValidPassword = await bcrypt.compare(password, user.password);
+      if (!isValidPassword) {
+        recordAttempt(clientIp);
+        return res.status(401).json({ message: "Invalid email or password" });
+      }
+      
+      // Clear rate limit on successful login
+      clearAttempts(clientIp);
+      req.session.userId = user.id;
+      
+      return res.json({ 
+        user: {
+          id: user.id,
+          email: user.email,
+          firstName: user.firstName,
+          lastName: user.lastName,
+        }
+      });
+    } catch (error: any) {
+      console.error("Login error:", error);
+      return res.status(500).json({ message: "Login failed" });
+    }
+  });
+  
+  app.post("/api/auth/logout", (req: Request, res: Response) => {
+    req.session.destroy((err) => {
+      if (err) {
+        return res.status(500).json({ message: "Logout failed" });
+      }
+      res.clearCookie("connect.sid");
+      return res.json({ message: "Logged out successfully" });
+    });
+  });
+  
+  app.get("/api/auth/me", async (req: Request, res: Response) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
+      
+      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId)).limit(1);
+      if (!user) {
+        req.session.destroy(() => {});
+        return res.status(401).json({ message: "User not found" });
+      }
+      
+      return res.json({
+        id: user.id,
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        phoneNumber: user.phoneNumber,
+        profileImageUrl: user.profileImageUrl,
+      });
+    } catch (error) {
+      console.error("Auth check error:", error);
+      return res.status(500).json({ message: "Auth check failed" });
+    }
+  });
+}
+
+export function isAuthenticated(req: Request, res: Response, next: NextFunction) {
+  if (req.session.userId) {
+    return next();
+  }
+  return res.status(401).json({ message: "Not authenticated" });
+}
+
+========================================
+FRONTEND
+========================================
+=== client/src/App.tsx ===
+import { Switch, Route } from "wouter";
+import { queryClient, apiRequest } from "./lib/queryClient";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { Toaster } from "@/components/ui/toaster";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { Layout } from "@/components/Layout";
+import Landing from "@/pages/Landing";
+import Home from "@/pages/Home";
+import Bookings from "@/pages/Bookings";
+import Profile from "@/pages/Profile";
+import AddListing from "@/pages/AddListing";
+import Pricing from "@/pages/Pricing";
+import Login from "@/pages/Login";
+import Register from "@/pages/Register";
+import Terms from "@/pages/Terms";
+import OperatorDashboard from "@/pages/OperatorDashboard";
+import NotFound from "@/pages/not-found";
+import { Button } from "@/components/ui/button";
+import { Check, Loader2 } from "lucide-react";
+import { LanguageProvider, useTranslation } from "@/lib/i18n";
+import { useEffect, useState } from "react";
+
+function SubscriptionSuccess() {
+  const { language } = useTranslation();
+  const [verifying, setVerifying] = useState(true);
+  const [verified, setVerified] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const sessionId = urlParams.get('session_id');
+    
+    if (sessionId) {
+      apiRequest("POST", "/api/stripe/verify-session", { sessionId })
+        .then(() => {
+          setVerified(true);
+          queryClient.invalidateQueries({ queryKey: ['/api/profile'] });
+        })
+        .catch((err) => {
+          console.error("Verification error:", err);
+          setError(err.message);
+        })
+        .finally(() => {
+          setVerifying(false);
+        });
+    } else {
+      setVerifying(false);
+      setVerified(true);
+    }
+  }, []);
+
+  if (verifying) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+        <div className="text-center p-8">
+          <Loader2 className="w-12 h-12 animate-spin text-primary mx-auto mb-4" />
+          <p className="text-slate-600">
+            {language === 'ar' ? 'جاري التحقق من الاشتراك...' : 'Verifying subscription...'}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+        <div className="text-center p-8 bg-white rounded-2xl shadow-lg max-w-md">
+          <p className="text-red-600 mb-4">{error}</p>
+          <Button asChild>
+            <a href="/pricing">{language === 'ar' ? 'العودة للأسعار' : 'Back to Pricing'}</a>
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-slate-50">
+      <div className="text-center p-8 bg-white rounded-2xl shadow-lg max-w-md">
+        <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+          <Check className="w-8 h-8 text-green-600" />
+        </div>
+        <h1 className="text-2xl font-bold text-slate-900 mb-2">
+          {language === 'ar' ? 'تم تفعيل الاشتراك!' : 'Subscription Active!'}
+        </h1>
+        <p className="text-slate-600 mb-6">
+          {language === 'ar' 
+            ? 'شكراً لاشتراكك. يمكنك الآن إدراج مواقف السيارات الخاصة بك.'
+            : 'Thank you for subscribing. You can now list your parking spaces.'}
+        </p>
+        <Button asChild data-testid="button-add-first-listing">
+          <a href="/add-listing">
+            {language === 'ar' ? 'أضف إعلانك الأول' : 'Add Your First Listing'}
+          </a>
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function Router() {
+  return (
+    <Layout>
+      <Switch>
+        <Route path="/" component={() => {
+          return <><Landing /><Home /></>;
+        }} />
+        <Route path="/login" component={Login} />
+        <Route path="/register" component={Register} />
+        <Route path="/terms" component={Terms} />
+        <Route path="/bookings" component={Bookings} />
+        <Route path="/profile" component={Profile} />
+        <Route path="/add-listing" component={AddListing} />
+        <Route path="/pricing" component={Pricing} />
+        <Route path="/operator" component={OperatorDashboard} />
+        <Route path="/subscription/success" component={SubscriptionSuccess} />
+        <Route component={NotFound} />
+      </Switch>
+    </Layout>
+  );
+}
+
+function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <LanguageProvider>
+        <TooltipProvider>
+          <Toaster />
+          <Router />
+        </TooltipProvider>
+      </LanguageProvider>
+    </QueryClientProvider>
+  );
+}
+
+export default App;
+
+=== client/src/main.tsx ===
+import { createRoot } from "react-dom/client";
+import { ErrorBoundary } from "./components/ErrorBoundary";
+import App from "./App";
+import "./index.css";
+
+createRoot(document.getElementById("root")!).render(
+  <ErrorBoundary>
+    <App />
+  </ErrorBoundary>
+);
+
+=== client/src/lib/i18n.tsx ===
+import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+
+export type Language = 'en' | 'ar';
+
+interface LanguageContextType {
+  language: Language;
+  setLanguage: (lang: Language) => void;
+  isRTL: boolean;
+}
+
+const LanguageContext = createContext<LanguageContextType>({
+  language: 'en',
+  setLanguage: () => {},
+  isRTL: false,
+});
+
+function detectDeviceLanguage(): Language {
+  if (typeof navigator === 'undefined') return 'en';
+  
+  const browserLang = navigator.language || (navigator as any).userLanguage || '';
+  if (browserLang.toLowerCase().startsWith('ar')) {
+    return 'ar';
+  }
+  return 'en';
+}
+
+export function LanguageProvider({ children }: { children: ReactNode }) {
+  const [language, setLanguageState] = useState<Language>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('parkshare-language');
+      if (saved === 'ar' || saved === 'en') {
+        return saved as Language;
+      }
+      const detected = detectDeviceLanguage();
+      return detected;
+    }
+    return 'en';
+  });
+
+  const isRTL = language === 'ar';
+
+  const setLanguage = (lang: Language) => {
+    setLanguageState(lang);
+    localStorage.setItem('parkshare-language', lang);
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    document.documentElement.lang = lang;
+  };
+
+  useEffect(() => {
+    document.documentElement.dir = isRTL ? 'rtl' : 'ltr';
+    document.documentElement.lang = language;
+    if (!localStorage.getItem('parkshare-language')) {
+      localStorage.setItem('parkshare-language', language);
+    }
+  }, [language, isRTL]);
+
+  return (
+    <LanguageContext.Provider value={{ language, setLanguage, isRTL }}>
+      {children}
+    </LanguageContext.Provider>
+  );
+}
+
+export function useLanguage() {
+  return useContext(LanguageContext);
+}
+
+export const translations = {
+  en: {
+    home: 'Home',
+    bookings: 'Bookings',
+    pricing: 'Pricing',
+    profile: 'Profile',
+    addListing: 'Add Listing',
+    login: 'Login',
+    logout: 'Logout',
+    getStarted: 'Get Started',
+    learnMore: 'Learn More',
+    heroTitle: 'Parking made simple in UAE.',
+    heroTitleHighlight: 'simple',
+    heroSubtitle: 'Find parking spots instantly or rent out your unused space to earn extra income. The marketplace for parking has arrived.',
+    findParking: 'Find Parking',
+    listYourSpace: 'List Your Space',
+    perHour: '/hr',
+    perDay: '/day',
+    perMonth: '/month',
+    viewDetails: 'View Details',
+    bookNow: 'Book Now',
+    bookThisSpot: 'Book This Spot',
+    bookingRequest: 'Booking Request',
+    pendingApproval: 'Pending Approval',
+    pending: 'Pending',
+    approved: 'Approved',
+    rejected: 'Rejected',
+    cancelled: 'Cancelled',
+    completed: 'Completed',
+    callOwner: 'Call Owner',
+    callToConfirm: 'Call the owner to confirm your booking',
+    bookingCreated: 'Booking request sent! Please call the owner to confirm.',
+    noPhone: 'No phone number available',
+    myBookingRequests: 'Booking Requests',
+    myBookings: 'My Bookings',
+    ownerRequests: 'Owner Requests',
+    approveBooking: 'Approve',
+    rejectBooking: 'Reject',
+    renterName: 'Renter',
+    requestedDate: 'Requested Date',
+    subscriptionPlans: 'Subscription Plans',
+    individualPlans: 'Individual Plans',
+    operatorPlan: 'Operator Plan',
+    subscribe: 'Subscribe',
+    startFreeTrial: 'Start Free Trial',
+    monthlyPrice: '/month',
+    cashPayment: 'Cash Payment',
+    payOnArrival: 'Pay directly to the parking owner when you arrive',
+    myProfile: 'My Profile',
+    editProfile: 'Edit Profile',
+    phoneNumber: 'Phone Number',
+    bio: 'Bio',
+    saveChanges: 'Save Changes',
+    yourListings: 'Your Listings',
+    loading: 'Loading...',
+    error: 'Error',
+    success: 'Success',
+    cancel: 'Cancel',
+    confirm: 'Confirm',
+    aed: 'AED',
+    dubai: 'Dubai',
+    abuDhabi: 'Abu Dhabi',
+    sharjah: 'Sharjah',
+    ajman: 'Ajman',
+    available: 'Available',
+    booked: 'Booked',
+    features: 'Features',
+    cctv: 'CCTV',
+    security: '24/7 Security',
+    covered: 'Covered',
+    evCharging: 'EV Charging',
+    whyChoose: 'Why choose ParkShare?',
+    whyChooseSubtitle: 'We connect drivers with space owners to solve the parking crisis, one spot at a time.',
+    primeLocations: 'Prime Locations',
+    primeLocationsDesc: 'Access hundreds of private parking spots in high-demand areas across Dubai and Abu Dhabi.',
+    saveMoney: 'Save Money',
+    saveMoneyDesc: 'Save up to 50% compared to traditional paid parking garages and street meters.',
+    easyBooking: 'Easy Booking',
+    easyBookingDesc: 'Book parking in seconds. Connect directly with space owners and confirm your spot instantly.',
+    copyright: '© 2024 ParkShare UAE. All rights reserved.',
+    searchPlaceholder: 'Search by city (e.g. Dubai, Marina)...',
+    nearMe: 'Near Me',
+    clearLocation: 'Clear Location',
+    list: 'List',
+    map: 'Map',
+    noSpotsFound: 'No spots found',
+    noSpotsFoundDesc: 'Try adjusting your search to find available parking spaces.',
+    hour: 'hour',
+    selectDate: 'Select Date',
+    selectTime: 'Select Time',
+    duration: 'Duration',
+    hours: 'hours',
+    totalPrice: 'Total Price',
+    confirmBooking: 'Confirm Booking',
+    startEarning: 'Start Earning from Your Parking Space',
+    startEarningDesc: 'List your parking space and connect with thousands of renters across the UAE. Cancel anytime during your free trial.',
+    freeTrialBadge: '7-Day Free Trial',
+    additionalParking: 'Additional parking:',
+    additionalParkingPrice: '+AED 39/month per extra space',
+    annualPlans: 'Annual plans:',
+    annualDiscount: 'Get 20% off (pay for 10 months, get 12)',
+    rentalPaymentNote: 'All rental payments are made directly in cash between owner and renter. ParkShare only charges for listing subscriptions.',
+    listingTitle: 'Listing Title',
+    listingTitlePlaceholder: 'e.g. Covered Parking in Marina Tower',
+    type: 'Type',
+    size: 'Size',
+    address: 'Address',
+    addressPlaceholder: 'Building Name, Street',
+    city: 'City',
+    hourlyRate: 'Hourly Rate (AED)',
+    suggestedPrice: 'Suggested price: 10-25 AED/hr for this area.',
+    description: 'Description',
+    descriptionPlaceholder: 'Access instructions, special features...',
+    publishListing: 'Publish Listing',
+    listYourSpaceTitle: 'List Your Space',
+    listYourSpaceSubtitle: 'Earn extra income by renting out your parking spot.',
+    details: 'Details',
+    location: 'Location',
+    pricingSection: 'Pricing',
+    compact: 'Compact',
+    standard: 'Standard',
+    largeSuv: 'Large / SUV',
+    openAir: 'Open-air',
+    basement: 'Basement',
+    verifiedUser: 'Verified User',
+    profileUpdated: 'Profile Updated',
+    changesSaved: 'Your changes have been saved.',
+    bioPlaceholder: 'Tell parking owners a bit about yourself...',
+    phonePlaceholder: '+971 50 123 4567',
+    loadingPlans: 'Loading plans...',
+    plansNotAvailable: 'Subscription plans are being set up. Please check back shortly.',
+    mostPopular: 'Most Popular',
+    noBookings: 'No bookings yet',
+    noBookingsDesc: 'Your booking history will appear here.',
+    noRequests: 'No booking requests',
+    noRequestsDesc: 'Requests from renters will appear here.',
+    locationFound: 'Location found',
+    showingNearest: 'Showing parking spots nearest to you.',
+    locationNotSupported: 'Location not supported',
+    locationNotSupportedDesc: "Your browser doesn't support location services.",
+    couldntGetLocation: "Couldn't get location",
+    enableLocationAccess: 'Please enable location access in your browser settings.',
+    listingSuccess: 'Success!',
+    listingSuccessDesc: 'Your parking spot is now live.',
+    availableNow: 'Available Now',
+    listParkingIn: 'List your parking in',
+    anyLocationUnlimited: 'any location (unlimited)',
+    oneSpaceListing: '1 parking space listing',
+    visibleOnMap: 'Visible on map & search',
+    bookingNotifications: 'Booking notifications',
+    cashPayments: 'Cash payments',
+    unlimitedListings: 'Unlimited listings in same facility',
+    verifiedOperatorBadge: 'Verified Operator badge',
+    prioritySupport: 'Priority support',
+    bulkHourlyDeals: 'Bulk hourly deals',
+    analyticsDashboard: 'Analytics dashboard',
+    browseSpots: 'Browse Spots',
+    findPerfectSpot: 'Find your perfect spot today.',
+    manageBookings: 'Manage your upcoming and past reservations.',
+    start: 'Start',
+    total: 'Total',
+    callToConfirmBooking: 'Call owner to confirm',
+    cancelBooking: 'Cancel Booking',
+    keepIt: 'Keep it',
+    yesCancelBooking: 'Yes, Cancel',
+    cancelBookingQuestion: 'Cancel Booking?',
+    cancelBookingDesc: 'This action cannot be undone. You will forfeit your reservation.',
+    bookingUpdated: 'Updated',
+    bookingStatusUpdated: 'Booking status updated',
+    failedUpdateBooking: 'Failed to update booking',
+    whenSomeoneRequests: 'When someone requests to book your parking, requests will appear here.',
+    amount: 'Amount',
+    cash: 'Cash',
+    processing: 'Processing...',
+    sendBookingRequest: 'Send Booking Request',
+    bookingRequiresApproval: 'Booking requires owner approval. Call them to confirm your booking.',
+    cashOnArrival: 'Cash on arrival',
+    ownerPhoneUnavailable: 'No phone number available. The owner will be notified of your request.',
+    owner: 'Owner',
+    bookingFailed: 'Booking Failed',
+    close: 'Close',
+    call: 'Call',
+    failedCheckout: 'Failed to create checkout',
+    somethingWentWrong: 'Something went wrong',
+    createAccount: 'Create Account',
+    createAccountDesc: 'Sign up to start using ParkShare UAE',
+    firstName: 'First Name',
+    lastName: 'Last Name',
+    email: 'Email',
+    password: 'Password',
+    confirmPassword: 'Confirm Password',
+    register: 'Register',
+    alreadyHaveAccount: 'Already have an account?',
+    dontHaveAccount: "Don't have an account?",
+    welcomeBack: 'Welcome Back',
+    loginDesc: 'Sign in to your account',
+    registrationSuccess: 'Account created successfully! Please login.',
+    registrationFailed: 'Registration failed',
+    loginSuccess: 'Logged in successfully',
+    loginFailed: 'Invalid email or password',
+    passwordsDontMatch: 'Passwords do not match',
+    passwordTooShort: 'Password must be at least 6 characters',
+  },
+  ar: {
+    home: 'الرئيسية',
+    bookings: 'الحجوزات',
+    pricing: 'الأسعار',
+    profile: 'الملف الشخصي',
+    addListing: 'إضافة موقف',
+    login: 'تسجيل الدخول',
+    logout: 'تسجيل الخروج',
+    getStarted: 'ابدأ الآن',
+    learnMore: 'اعرف المزيد',
+    heroTitle: 'مواقف السيارات أصبحت سهلة في الإمارات.',
+    heroTitleHighlight: 'سهلة',
+    heroSubtitle: 'اعثر على مواقف سيارات فوراً أو قم بتأجير مساحتك غير المستخدمة لكسب دخل إضافي. سوق المواقف وصل.',
+    findParking: 'ابحث عن موقف',
+    listYourSpace: 'أدرج موقفك',
+    perHour: '/ساعة',
+    perDay: '/يوم',
+    perMonth: '/شهر',
+    viewDetails: 'عرض التفاصيل',
+    bookNow: 'احجز الآن',
+    bookThisSpot: 'احجز هذا الموقف',
+    bookingRequest: 'طلب الحجز',
+    pendingApproval: 'في انتظار الموافقة',
+    pending: 'قيد الانتظار',
+    approved: 'تمت الموافقة',
+    rejected: 'مرفوض',
+    cancelled: 'ملغي',
+    completed: 'مكتمل',
+    callOwner: 'اتصل بالمالك',
+    callToConfirm: 'اتصل بالمالك لتأكيد حجزك',
+    bookingCreated: 'تم إرسال طلب الحجز! يرجى الاتصال بالمالك للتأكيد.',
+    noPhone: 'رقم الهاتف غير متوفر',
+    myBookingRequests: 'طلبات الحجز',
+    myBookings: 'حجوزاتي',
+    ownerRequests: 'طلبات المستأجرين',
+    approveBooking: 'موافقة',
+    rejectBooking: 'رفض',
+    renterName: 'المستأجر',
+    requestedDate: 'تاريخ الطلب',
+    subscriptionPlans: 'خطط الاشتراك',
+    individualPlans: 'الخطط الفردية',
+    operatorPlan: 'خطة المشغل',
+    subscribe: 'اشترك',
+    startFreeTrial: 'ابدأ التجربة المجانية',
+    monthlyPrice: '/شهر',
+    cashPayment: 'الدفع نقداً',
+    payOnArrival: 'ادفع مباشرة لصاحب الموقف عند وصولك',
+    myProfile: 'ملفي الشخصي',
+    editProfile: 'تعديل الملف',
+    phoneNumber: 'رقم الهاتف',
+    bio: 'نبذة عني',
+    saveChanges: 'حفظ التغييرات',
+    yourListings: 'مواقفك',
+    loading: 'جاري التحميل...',
+    error: 'خطأ',
+    success: 'نجاح',
+    cancel: 'إلغاء',
+    confirm: 'تأكيد',
+    aed: 'درهم',
+    dubai: 'دبي',
+    abuDhabi: 'أبوظبي',
+    sharjah: 'الشارقة',
+    ajman: 'عجمان',
+    available: 'متاح',
+    booked: 'محجوز',
+    features: 'المميزات',
+    cctv: 'كاميرات مراقبة',
+    security: 'حراسة على مدار الساعة',
+    covered: 'مغطى',
+    evCharging: 'شحن السيارات الكهربائية',
+    whyChoose: 'لماذا تختار ParkShare؟',
+    whyChooseSubtitle: 'نربط السائقين بأصحاب المواقف لحل أزمة المواقف، موقف تلو الآخر.',
+    primeLocations: 'مواقع مميزة',
+    primeLocationsDesc: 'الوصول إلى مئات مواقف السيارات الخاصة في المناطق ذات الطلب العالي في دبي وأبوظبي.',
+    saveMoney: 'وفر المال',
+    saveMoneyDesc: 'وفر حتى 50% مقارنة بمواقف السيارات التقليدية وعدادات الشوارع.',
+    easyBooking: 'حجز سهل',
+    easyBookingDesc: 'احجز موقفك في ثوانٍ. تواصل مباشرة مع أصحاب المواقف وأكد حجزك فوراً.',
+    copyright: '© 2024 ParkShare UAE. جميع الحقوق محفوظة.',
+    searchPlaceholder: 'ابحث بالمدينة (مثل دبي، مارينا)...',
+    nearMe: 'بالقرب مني',
+    clearLocation: 'مسح الموقع',
+    list: 'قائمة',
+    map: 'خريطة',
+    noSpotsFound: 'لم يتم العثور على مواقف',
+    noSpotsFoundDesc: 'جرب تعديل البحث للعثور على مواقف متاحة.',
+    hour: 'ساعة',
+    selectDate: 'اختر التاريخ',
+    selectTime: 'اختر الوقت',
+    duration: 'المدة',
+    hours: 'ساعات',
+    totalPrice: 'السعر الإجمالي',
+    confirmBooking: 'تأكيد الحجز',
+    startEarning: 'ابدأ الكسب من موقفك',
+    startEarningDesc: 'أدرج موقفك وتواصل مع آلاف المستأجرين في الإمارات. يمكنك الإلغاء في أي وقت خلال فترة التجربة.',
+    freeTrialBadge: 'تجربة مجانية 7 أيام',
+    additionalParking: 'موقف إضافي:',
+    additionalParkingPrice: '+39 درهم/شهر لكل موقف إضافي',
+    annualPlans: 'الخطط السنوية:',
+    annualDiscount: 'احصل على خصم 20% (ادفع 10 أشهر واحصل على 12)',
+    rentalPaymentNote: 'جميع مدفوعات الإيجار تتم نقداً مباشرة بين المالك والمستأجر. ParkShare تفرض رسوماً على الاشتراكات فقط.',
+    listingTitle: 'عنوان الإعلان',
+    listingTitlePlaceholder: 'مثال: موقف مغطى في برج مارينا',
+    type: 'النوع',
+    size: 'الحجم',
+    address: 'العنوان',
+    addressPlaceholder: 'اسم المبنى، الشارع',
+    city: 'المدينة',
+    hourlyRate: 'السعر بالساعة (درهم)',
+    suggestedPrice: 'السعر المقترح: 10-25 درهم/ساعة لهذه المنطقة.',
+    description: 'الوصف',
+    descriptionPlaceholder: 'تعليمات الوصول، المميزات الخاصة...',
+    publishListing: 'نشر الإعلان',
+    listYourSpaceTitle: 'أدرج موقفك',
+    listYourSpaceSubtitle: 'اكسب دخلاً إضافياً بتأجير موقفك.',
+    details: 'التفاصيل',
+    location: 'الموقع',
+    pricingSection: 'التسعير',
+    compact: 'صغير',
+    standard: 'عادي',
+    largeSuv: 'كبير / SUV',
+    openAir: 'مكشوف',
+    basement: 'سرداب',
+    verifiedUser: 'مستخدم موثق',
+    profileUpdated: 'تم تحديث الملف',
+    changesSaved: 'تم حفظ التغييرات.',
+    bioPlaceholder: 'أخبر أصحاب المواقف قليلاً عن نفسك...',
+    phonePlaceholder: '+971 50 123 4567',
+    loadingPlans: 'جاري تحميل الخطط...',
+    plansNotAvailable: 'يتم إعداد خطط الاشتراك. يرجى المحاولة لاحقاً.',
+    mostPopular: 'الأكثر شعبية',
+    noBookings: 'لا توجد حجوزات',
+    noBookingsDesc: 'سيظهر سجل حجوزاتك هنا.',
+    noRequests: 'لا توجد طلبات حجز',
+    noRequestsDesc: 'ستظهر طلبات المستأجرين هنا.',
+    locationFound: 'تم تحديد الموقع',
+    showingNearest: 'عرض المواقف الأقرب إليك.',
+    locationNotSupported: 'الموقع غير مدعوم',
+    locationNotSupportedDesc: 'متصفحك لا يدعم خدمات الموقع.',
+    couldntGetLocation: 'تعذر تحديد الموقع',
+    enableLocationAccess: 'يرجى تفعيل الوصول للموقع في إعدادات المتصفح.',
+    listingSuccess: 'تم بنجاح!',
+    listingSuccessDesc: 'موقفك الآن مباشر.',
+    availableNow: 'متاح الآن',
+    listParkingIn: 'أدرج موقفك في',
+    anyLocationUnlimited: 'أي موقع (غير محدود)',
+    oneSpaceListing: 'إعلان موقف واحد',
+    visibleOnMap: 'ظاهر على الخريطة والبحث',
+    bookingNotifications: 'إشعارات الحجز',
+    cashPayments: 'الدفع نقداً',
+    unlimitedListings: 'إعلانات غير محدودة في نفس المنشأة',
+    verifiedOperatorBadge: 'شارة مشغل موثق',
+    prioritySupport: 'دعم ذو أولوية',
+    bulkHourlyDeals: 'عروض الساعات بالجملة',
+    analyticsDashboard: 'لوحة تحليلات',
+    browseSpots: 'تصفح المواقف',
+    findPerfectSpot: 'اعثر على موقفك المثالي اليوم.',
+    manageBookings: 'إدارة حجوزاتك القادمة والسابقة.',
+    start: 'البداية',
+    total: 'المجموع',
+    callToConfirmBooking: 'اتصل بالمالك للتأكيد',
+    cancelBooking: 'إلغاء الحجز',
+    keepIt: 'إبقاء',
+    yesCancelBooking: 'نعم، إلغاء',
+    cancelBookingQuestion: 'إلغاء الحجز؟',
+    cancelBookingDesc: 'لا يمكن التراجع عن هذا الإجراء. ستفقد حجزك.',
+    bookingUpdated: 'تم التحديث',
+    bookingStatusUpdated: 'تم تحديث حالة الحجز',
+    failedUpdateBooking: 'فشل تحديث الحجز',
+    whenSomeoneRequests: 'عندما يطلب شخص ما حجز موقفك، ستظهر الطلبات هنا.',
+    amount: 'المبلغ',
+    cash: 'نقداً',
+    processing: 'جاري المعالجة...',
+    sendBookingRequest: 'إرسال طلب الحجز',
+    bookingRequiresApproval: 'الحجز يتطلب موافقة المالك. اتصل به لتأكيد الحجز.',
+    cashOnArrival: 'الدفع نقداً عند الوصول',
+    ownerPhoneUnavailable: 'رقم الهاتف غير متوفر. سيتم إخطار المالك بطلبك.',
+    owner: 'المالك',
+    bookingFailed: 'فشل الحجز',
+    close: 'إغلاق',
+    call: 'اتصل',
+    failedCheckout: 'فشل إنشاء الدفع',
+    somethingWentWrong: 'حدث خطأ ما',
+    createAccount: 'إنشاء حساب',
+    createAccountDesc: 'سجل للبدء في استخدام ParkShare UAE',
+    firstName: 'الاسم الأول',
+    lastName: 'اسم العائلة',
+    email: 'البريد الإلكتروني',
+    password: 'كلمة المرور',
+    confirmPassword: 'تأكيد كلمة المرور',
+    register: 'تسجيل',
+    alreadyHaveAccount: 'لديك حساب بالفعل؟',
+    dontHaveAccount: 'ليس لديك حساب؟',
+    welcomeBack: 'مرحباً بعودتك',
+    loginDesc: 'سجل دخولك إلى حسابك',
+    registrationSuccess: 'تم إنشاء الحساب بنجاح! يرجى تسجيل الدخول.',
+    registrationFailed: 'فشل التسجيل',
+    loginSuccess: 'تم تسجيل الدخول بنجاح',
+    loginFailed: 'البريد الإلكتروني أو كلمة المرور غير صحيحة',
+    passwordsDontMatch: 'كلمات المرور غير متطابقة',
+    passwordTooShort: 'كلمة المرور يجب أن تكون 6 أحرف على الأقل',
+  }
+};
+
+export function useTranslation() {
+  const { language } = useLanguage();
+  
+  const t = (key: keyof typeof translations.en): string => {
+    return translations[language]?.[key] || translations.en[key] || key;
+  };
+  
+  return { t, language };
+}
