@@ -13,82 +13,82 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation, useLanguage } from "@/lib/i18n";
 
-// UAE Locations data with bilingual support
+// UAE Locations data with bilingual support and coordinates
 const uaeLocations = [
   // Emirates (Main Cities)
-  { nameEn: "Dubai", nameAr: "دبي", type: "emirate" },
-  { nameEn: "Abu Dhabi", nameAr: "أبوظبي", type: "emirate" },
-  { nameEn: "Sharjah", nameAr: "الشارقة", type: "emirate" },
-  { nameEn: "Ajman", nameAr: "عجمان", type: "emirate" },
-  { nameEn: "Ras Al Khaimah", nameAr: "رأس الخيمة", type: "emirate" },
-  { nameEn: "Fujairah", nameAr: "الفجيرة", type: "emirate" },
-  { nameEn: "Umm Al Quwain", nameAr: "أم القيوين", type: "emirate" },
+  { nameEn: "Dubai", nameAr: "دبي", type: "emirate", lat: 25.2048, lng: 55.2708, zoom: 11 },
+  { nameEn: "Abu Dhabi", nameAr: "أبوظبي", type: "emirate", lat: 24.4539, lng: 54.3773, zoom: 11 },
+  { nameEn: "Sharjah", nameAr: "الشارقة", type: "emirate", lat: 25.3462, lng: 55.4211, zoom: 12 },
+  { nameEn: "Ajman", nameAr: "عجمان", type: "emirate", lat: 25.4052, lng: 55.5136, zoom: 12 },
+  { nameEn: "Ras Al Khaimah", nameAr: "رأس الخيمة", type: "emirate", lat: 25.7895, lng: 55.9432, zoom: 12 },
+  { nameEn: "Fujairah", nameAr: "الفجيرة", type: "emirate", lat: 25.1288, lng: 56.3264, zoom: 12 },
+  { nameEn: "Umm Al Quwain", nameAr: "أم القيوين", type: "emirate", lat: 25.5647, lng: 55.5533, zoom: 13 },
   
   // Dubai Areas
-  { nameEn: "Dubai Marina", nameAr: "دبي مارينا", type: "area", emirate: "Dubai" },
-  { nameEn: "Downtown Dubai", nameAr: "وسط مدينة دبي", type: "area", emirate: "Dubai" },
-  { nameEn: "Business Bay", nameAr: "الخليج التجاري", type: "area", emirate: "Dubai" },
-  { nameEn: "Jumeirah Beach Residence (JBR)", nameAr: "جميرا بيتش ريزيدنس", type: "area", emirate: "Dubai" },
-  { nameEn: "Palm Jumeirah", nameAr: "نخلة جميرا", type: "area", emirate: "Dubai" },
-  { nameEn: "Jumeirah Lakes Towers (JLT)", nameAr: "أبراج بحيرات جميرا", type: "area", emirate: "Dubai" },
-  { nameEn: "DIFC", nameAr: "مركز دبي المالي العالمي", type: "area", emirate: "Dubai" },
-  { nameEn: "Deira", nameAr: "ديرة", type: "area", emirate: "Dubai" },
-  { nameEn: "Bur Dubai", nameAr: "بر دبي", type: "area", emirate: "Dubai" },
-  { nameEn: "Al Barsha", nameAr: "البرشاء", type: "area", emirate: "Dubai" },
-  { nameEn: "Al Quoz", nameAr: "القوز", type: "area", emirate: "Dubai" },
-  { nameEn: "Dubai Silicon Oasis", nameAr: "واحة دبي للسيليكون", type: "area", emirate: "Dubai" },
-  { nameEn: "Dubai Sports City", nameAr: "مدينة دبي الرياضية", type: "area", emirate: "Dubai" },
-  { nameEn: "Motor City", nameAr: "موتور سيتي", type: "area", emirate: "Dubai" },
-  { nameEn: "Arabian Ranches", nameAr: "المرابع العربية", type: "area", emirate: "Dubai" },
-  { nameEn: "Dubai Hills", nameAr: "دبي هيلز", type: "area", emirate: "Dubai" },
-  { nameEn: "City Walk", nameAr: "سيتي ووك", type: "area", emirate: "Dubai" },
-  { nameEn: "Al Nahda Dubai", nameAr: "النهضة دبي", type: "area", emirate: "Dubai" },
-  { nameEn: "Al Karama", nameAr: "الكرامة", type: "area", emirate: "Dubai" },
-  { nameEn: "International City", nameAr: "المدينة العالمية", type: "area", emirate: "Dubai" },
-  { nameEn: "Dubai Investment Park", nameAr: "مجمع دبي للاستثمار", type: "area", emirate: "Dubai" },
-  { nameEn: "Jebel Ali", nameAr: "جبل علي", type: "area", emirate: "Dubai" },
+  { nameEn: "Dubai Marina", nameAr: "دبي مارينا", type: "area", emirate: "Dubai", lat: 25.0805, lng: 55.1403, zoom: 15 },
+  { nameEn: "Downtown Dubai", nameAr: "وسط مدينة دبي", type: "area", emirate: "Dubai", lat: 25.1972, lng: 55.2744, zoom: 15 },
+  { nameEn: "Business Bay", nameAr: "الخليج التجاري", type: "area", emirate: "Dubai", lat: 25.1851, lng: 55.2628, zoom: 15 },
+  { nameEn: "Jumeirah Beach Residence (JBR)", nameAr: "جميرا بيتش ريزيدنس", type: "area", emirate: "Dubai", lat: 25.0769, lng: 55.1332, zoom: 16 },
+  { nameEn: "Palm Jumeirah", nameAr: "نخلة جميرا", type: "area", emirate: "Dubai", lat: 25.1124, lng: 55.1390, zoom: 14 },
+  { nameEn: "Jumeirah Lakes Towers (JLT)", nameAr: "أبراج بحيرات جميرا", type: "area", emirate: "Dubai", lat: 25.0693, lng: 55.1498, zoom: 15 },
+  { nameEn: "DIFC", nameAr: "مركز دبي المالي العالمي", type: "area", emirate: "Dubai", lat: 25.2099, lng: 55.2796, zoom: 16 },
+  { nameEn: "Deira", nameAr: "ديرة", type: "area", emirate: "Dubai", lat: 25.2697, lng: 55.3095, zoom: 14 },
+  { nameEn: "Bur Dubai", nameAr: "بر دبي", type: "area", emirate: "Dubai", lat: 25.2545, lng: 55.2908, zoom: 14 },
+  { nameEn: "Al Barsha", nameAr: "البرشاء", type: "area", emirate: "Dubai", lat: 25.1008, lng: 55.2024, zoom: 14 },
+  { nameEn: "Al Quoz", nameAr: "القوز", type: "area", emirate: "Dubai", lat: 25.1359, lng: 55.2286, zoom: 14 },
+  { nameEn: "Dubai Silicon Oasis", nameAr: "واحة دبي للسيليكون", type: "area", emirate: "Dubai", lat: 25.1212, lng: 55.3773, zoom: 14 },
+  { nameEn: "Dubai Sports City", nameAr: "مدينة دبي الرياضية", type: "area", emirate: "Dubai", lat: 25.0377, lng: 55.2183, zoom: 14 },
+  { nameEn: "Motor City", nameAr: "موتور سيتي", type: "area", emirate: "Dubai", lat: 25.0469, lng: 55.2347, zoom: 14 },
+  { nameEn: "Arabian Ranches", nameAr: "المرابع العربية", type: "area", emirate: "Dubai", lat: 25.0580, lng: 55.2700, zoom: 14 },
+  { nameEn: "Dubai Hills", nameAr: "دبي هيلز", type: "area", emirate: "Dubai", lat: 25.1057, lng: 55.2442, zoom: 14 },
+  { nameEn: "City Walk", nameAr: "سيتي ووك", type: "area", emirate: "Dubai", lat: 25.2069, lng: 55.2644, zoom: 16 },
+  { nameEn: "Al Nahda Dubai", nameAr: "النهضة دبي", type: "area", emirate: "Dubai", lat: 25.2886, lng: 55.3651, zoom: 15 },
+  { nameEn: "Al Karama", nameAr: "الكرامة", type: "area", emirate: "Dubai", lat: 25.2395, lng: 55.3001, zoom: 15 },
+  { nameEn: "International City", nameAr: "المدينة العالمية", type: "area", emirate: "Dubai", lat: 25.1585, lng: 55.4008, zoom: 14 },
+  { nameEn: "Dubai Investment Park", nameAr: "مجمع دبي للاستثمار", type: "area", emirate: "Dubai", lat: 24.9858, lng: 55.1553, zoom: 13 },
+  { nameEn: "Jebel Ali", nameAr: "جبل علي", type: "area", emirate: "Dubai", lat: 25.0055, lng: 55.0830, zoom: 13 },
   
   // Abu Dhabi Areas
-  { nameEn: "Al Reem Island", nameAr: "جزيرة الريم", type: "area", emirate: "Abu Dhabi" },
-  { nameEn: "Yas Island", nameAr: "جزيرة ياس", type: "area", emirate: "Abu Dhabi" },
-  { nameEn: "Saadiyat Island", nameAr: "جزيرة السعديات", type: "area", emirate: "Abu Dhabi" },
-  { nameEn: "Al Maryah Island", nameAr: "جزيرة المارية", type: "area", emirate: "Abu Dhabi" },
-  { nameEn: "Corniche", nameAr: "الكورنيش", type: "area", emirate: "Abu Dhabi" },
-  { nameEn: "Khalifa City", nameAr: "مدينة خليفة", type: "area", emirate: "Abu Dhabi" },
-  { nameEn: "Al Khalidiya", nameAr: "الخالدية", type: "area", emirate: "Abu Dhabi" },
-  { nameEn: "Al Mushrif", nameAr: "المشرف", type: "area", emirate: "Abu Dhabi" },
-  { nameEn: "Tourist Club Area", nameAr: "منطقة النادي السياحي", type: "area", emirate: "Abu Dhabi" },
-  { nameEn: "Al Bateen", nameAr: "البطين", type: "area", emirate: "Abu Dhabi" },
+  { nameEn: "Al Reem Island", nameAr: "جزيرة الريم", type: "area", emirate: "Abu Dhabi", lat: 24.4989, lng: 54.4003, zoom: 14 },
+  { nameEn: "Yas Island", nameAr: "جزيرة ياس", type: "area", emirate: "Abu Dhabi", lat: 24.4912, lng: 54.6087, zoom: 14 },
+  { nameEn: "Saadiyat Island", nameAr: "جزيرة السعديات", type: "area", emirate: "Abu Dhabi", lat: 24.5386, lng: 54.4328, zoom: 14 },
+  { nameEn: "Al Maryah Island", nameAr: "جزيرة المارية", type: "area", emirate: "Abu Dhabi", lat: 24.4965, lng: 54.3902, zoom: 16 },
+  { nameEn: "Corniche", nameAr: "الكورنيش", type: "area", emirate: "Abu Dhabi", lat: 24.4746, lng: 54.3435, zoom: 15 },
+  { nameEn: "Khalifa City", nameAr: "مدينة خليفة", type: "area", emirate: "Abu Dhabi", lat: 24.4213, lng: 54.5771, zoom: 14 },
+  { nameEn: "Al Khalidiya", nameAr: "الخالدية", type: "area", emirate: "Abu Dhabi", lat: 24.4663, lng: 54.3555, zoom: 15 },
+  { nameEn: "Al Mushrif", nameAr: "المشرف", type: "area", emirate: "Abu Dhabi", lat: 24.4446, lng: 54.3981, zoom: 15 },
+  { nameEn: "Tourist Club Area", nameAr: "منطقة النادي السياحي", type: "area", emirate: "Abu Dhabi", lat: 24.4894, lng: 54.3650, zoom: 15 },
+  { nameEn: "Al Bateen", nameAr: "البطين", type: "area", emirate: "Abu Dhabi", lat: 24.4546, lng: 54.3378, zoom: 15 },
   
   // Sharjah Areas
-  { nameEn: "Al Majaz", nameAr: "المجاز", type: "area", emirate: "Sharjah" },
-  { nameEn: "Al Nahda Sharjah", nameAr: "النهضة الشارقة", type: "area", emirate: "Sharjah" },
-  { nameEn: "Al Khan", nameAr: "الخان", type: "area", emirate: "Sharjah" },
-  { nameEn: "Al Qasimia", nameAr: "القاسمية", type: "area", emirate: "Sharjah" },
-  { nameEn: "Al Taawun", nameAr: "التعاون", type: "area", emirate: "Sharjah" },
-  { nameEn: "Muwaileh", nameAr: "مويلح", type: "area", emirate: "Sharjah" },
+  { nameEn: "Al Majaz", nameAr: "المجاز", type: "area", emirate: "Sharjah", lat: 25.3270, lng: 55.3886, zoom: 15 },
+  { nameEn: "Al Nahda Sharjah", nameAr: "النهضة الشارقة", type: "area", emirate: "Sharjah", lat: 25.3080, lng: 55.3700, zoom: 15 },
+  { nameEn: "Al Khan", nameAr: "الخان", type: "area", emirate: "Sharjah", lat: 25.3200, lng: 55.3760, zoom: 15 },
+  { nameEn: "Al Qasimia", nameAr: "القاسمية", type: "area", emirate: "Sharjah", lat: 25.3540, lng: 55.3920, zoom: 15 },
+  { nameEn: "Al Taawun", nameAr: "التعاون", type: "area", emirate: "Sharjah", lat: 25.3150, lng: 55.3750, zoom: 15 },
+  { nameEn: "Muwaileh", nameAr: "مويلح", type: "area", emirate: "Sharjah", lat: 25.3100, lng: 55.4600, zoom: 14 },
   
-  // Famous Towers & Buildings
-  { nameEn: "Burj Khalifa", nameAr: "برج خليفة", type: "tower", emirate: "Dubai" },
-  { nameEn: "Marina Gate", nameAr: "مارينا جيت", type: "tower", emirate: "Dubai" },
-  { nameEn: "Cayan Tower", nameAr: "برج كيان", type: "tower", emirate: "Dubai" },
-  { nameEn: "Princess Tower", nameAr: "برج الأميرة", type: "tower", emirate: "Dubai" },
-  { nameEn: "23 Marina", nameAr: "23 مارينا", type: "tower", emirate: "Dubai" },
-  { nameEn: "Damac Heights", nameAr: "داماك هايتس", type: "tower", emirate: "Dubai" },
-  { nameEn: "The Address Downtown", nameAr: "العنوان داون تاون", type: "tower", emirate: "Dubai" },
-  { nameEn: "Index Tower", nameAr: "برج إندكس", type: "tower", emirate: "Dubai" },
-  { nameEn: "Emirates Towers", nameAr: "أبراج الإمارات", type: "tower", emirate: "Dubai" },
-  { nameEn: "Etihad Towers", nameAr: "أبراج الاتحاد", type: "tower", emirate: "Abu Dhabi" },
-  { nameEn: "Al Bahar Towers", nameAr: "أبراج البحر", type: "tower", emirate: "Abu Dhabi" },
-  { nameEn: "Landmark Tower", nameAr: "برج لاندمارك", type: "tower", emirate: "Abu Dhabi" },
+  // Famous Towers & Buildings (precise coordinates)
+  { nameEn: "Burj Khalifa", nameAr: "برج خليفة", type: "tower", emirate: "Dubai", lat: 25.1972, lng: 55.2744, zoom: 17 },
+  { nameEn: "Marina Gate", nameAr: "مارينا جيت", type: "tower", emirate: "Dubai", lat: 25.0800, lng: 55.1395, zoom: 17 },
+  { nameEn: "Cayan Tower", nameAr: "برج كيان", type: "tower", emirate: "Dubai", lat: 25.0920, lng: 55.1440, zoom: 17 },
+  { nameEn: "Princess Tower", nameAr: "برج الأميرة", type: "tower", emirate: "Dubai", lat: 25.0930, lng: 55.1450, zoom: 17 },
+  { nameEn: "23 Marina", nameAr: "23 مارينا", type: "tower", emirate: "Dubai", lat: 25.0918, lng: 55.1432, zoom: 17 },
+  { nameEn: "Damac Heights", nameAr: "داماك هايتس", type: "tower", emirate: "Dubai", lat: 25.0860, lng: 55.1410, zoom: 17 },
+  { nameEn: "The Address Downtown", nameAr: "العنوان داون تاون", type: "tower", emirate: "Dubai", lat: 25.1925, lng: 55.2770, zoom: 17 },
+  { nameEn: "Index Tower", nameAr: "برج إندكس", type: "tower", emirate: "Dubai", lat: 25.2187, lng: 55.2815, zoom: 17 },
+  { nameEn: "Emirates Towers", nameAr: "أبراج الإمارات", type: "tower", emirate: "Dubai", lat: 25.2170, lng: 55.2824, zoom: 17 },
+  { nameEn: "Etihad Towers", nameAr: "أبراج الاتحاد", type: "tower", emirate: "Abu Dhabi", lat: 24.4620, lng: 54.3312, zoom: 17 },
+  { nameEn: "Al Bahar Towers", nameAr: "أبراج البحر", type: "tower", emirate: "Abu Dhabi", lat: 24.4216, lng: 54.4344, zoom: 17 },
+  { nameEn: "Landmark Tower", nameAr: "برج لاندمارك", type: "tower", emirate: "Abu Dhabi", lat: 24.4538, lng: 54.3705, zoom: 17 },
   
-  // Malls
-  { nameEn: "Dubai Mall", nameAr: "دبي مول", type: "mall", emirate: "Dubai" },
-  { nameEn: "Mall of the Emirates", nameAr: "مول الإمارات", type: "mall", emirate: "Dubai" },
-  { nameEn: "Ibn Battuta Mall", nameAr: "ابن بطوطة مول", type: "mall", emirate: "Dubai" },
-  { nameEn: "City Centre Deira", nameAr: "سيتي سنتر ديرة", type: "mall", emirate: "Dubai" },
-  { nameEn: "Yas Mall", nameAr: "ياس مول", type: "mall", emirate: "Abu Dhabi" },
-  { nameEn: "Sahara Centre", nameAr: "مركز الصحراء", type: "mall", emirate: "Sharjah" },
+  // Malls (precise coordinates)
+  { nameEn: "Dubai Mall", nameAr: "دبي مول", type: "mall", emirate: "Dubai", lat: 25.1985, lng: 55.2796, zoom: 16 },
+  { nameEn: "Mall of the Emirates", nameAr: "مول الإمارات", type: "mall", emirate: "Dubai", lat: 25.1181, lng: 55.2006, zoom: 16 },
+  { nameEn: "Ibn Battuta Mall", nameAr: "ابن بطوطة مول", type: "mall", emirate: "Dubai", lat: 25.0444, lng: 55.1177, zoom: 16 },
+  { nameEn: "City Centre Deira", nameAr: "سيتي سنتر ديرة", type: "mall", emirate: "Dubai", lat: 25.2520, lng: 55.3305, zoom: 16 },
+  { nameEn: "Yas Mall", nameAr: "ياس مول", type: "mall", emirate: "Abu Dhabi", lat: 24.4880, lng: 54.6088, zoom: 16 },
+  { nameEn: "Sahara Centre", nameAr: "مركز الصحراء", type: "mall", emirate: "Sharjah", lat: 25.3038, lng: 55.3772, zoom: 16 },
 ];
 
 function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -113,6 +113,8 @@ export default function Home() {
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [isLocating, setIsLocating] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number; zoom: number } | null>(null);
+  const [selectedLocation, setSelectedLocation] = useState<typeof uaeLocations[0] | null>(null);
   const searchRef = useRef<HTMLDivElement>(null);
   const { language } = useLanguage();
   
@@ -145,6 +147,15 @@ export default function Home() {
   const handleSelectLocation = (location: typeof uaeLocations[0]) => {
     setSearch(language === 'ar' ? location.nameAr : location.nameEn);
     setShowSuggestions(false);
+    setSelectedLocation(location);
+    // Pan the map to the selected location
+    setMapCenter({ lat: location.lat, lng: location.lng, zoom: location.zoom });
+    // Switch to map view to show the location
+    setView("map");
+    toast({
+      title: language === 'ar' ? 'تم العثور على الموقع' : 'Location Found',
+      description: language === 'ar' ? location.nameAr : location.nameEn,
+    });
   };
 
   const getTypeIcon = (type: string) => {
@@ -376,6 +387,7 @@ export default function Home() {
               onMarkerClick={handleMarkerClick}
               selectedListing={selectedListing}
               userLocation={userLocation}
+              mapCenter={mapCenter}
             />
             
             {selectedListing && (
